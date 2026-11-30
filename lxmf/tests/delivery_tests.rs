@@ -207,3 +207,29 @@ fn rejected_resources_fail_the_message() {
         MessageState::Rejected
     );
 }
+
+/// Upstream `442dda3`: a stamp value given at registration becomes the
+/// delivery destination's announce stamp target (`set_value`); `None` and
+/// `0` leave the default.
+#[test]
+fn registration_stamp_value_sets_the_delivery_announce_target() {
+    let identity = Identity::new(&mut rns_crypto::OsRng);
+
+    let (mut router, _) = router_for(&identity, None);
+    router.register_delivery_identity(&identity, None, None, Some(14.5));
+    assert_eq!(
+        router.delivery_announce_destination(&identity).target_value,
+        Some(rns_core::stamp::clamp_cost(14.5, STAMP_COST_CAP))
+    );
+
+    for unset in [None, Some(0.0)] {
+        let (mut router, _) = router_for(&identity, None);
+        router.register_delivery_identity(&identity, None, None, unset);
+        assert_eq!(
+            router.delivery_announce_destination(&identity).target_value,
+            None,
+            "stamp_value {:?}",
+            unset
+        );
+    }
+}

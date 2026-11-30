@@ -1990,6 +1990,7 @@ fn run_daemon(args: &Args) {
             &identity,
             Some(config.peer_stamp_cost),
             Some(config.display_name.clone()),
+            None,
         );
         if let Some(delivery_hash) = router_guard.delivery_dest_hash {
             log::info!(

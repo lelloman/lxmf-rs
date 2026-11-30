@@ -541,6 +541,10 @@ pub struct LxmRouter {
     // Display name for delivery announces
     pub display_name: Option<String>,
     pub delivery_stamp_cost: Option<StampCost>,
+    /// Target value of the delivery destination's announce stamp, applied
+    /// with `Destination::set_value` when it is announced (upstream
+    /// `register_delivery_identity(stamp_value=...)`).
+    pub delivery_stamp_value: Option<f64>,
     /// Ratchets of the delivery destination: announced with it and used to
     /// decrypt messages to it (`enable_ratchets`).
     delivery_ratchets: Option<Arc<rns_net::LocalRatchets>>,
@@ -656,6 +660,7 @@ impl LxmRouter {
             node: None,
             display_name: None,
             delivery_stamp_cost: None,
+            delivery_stamp_value: None,
             delivery_ratchets: None,
             config,
             paths,
@@ -1164,16 +1169,22 @@ impl LxmRouter {
     /// `stamp_cost` is the inbound stamp cost; costs below 1 disable stamps
     /// and costs at or above `STAMP_COST_CAP` are ignored
     /// (`set_inbound_stamp_cost`).
+    ///
+    /// `stamp_value` sets the target value of the delivery destination's
+    /// announce stamp (`Destination.set_value`); as upstream, `None` and `0`
+    /// leave the destination's default.
     pub fn register_delivery_identity(
         &mut self,
         delivery_identity: &Identity,
         stamp_cost: Option<f64>,
         display_name: Option<String>,
+        stamp_value: Option<f64>,
     ) {
         let dest_hash = compute_dest_hash(APP_NAME, &["delivery"], delivery_identity.hash());
         self.delivery_dest_hash = Some(dest_hash);
         self.set_inbound_stamp_cost(stamp_cost);
         self.display_name = display_name;
+        self.delivery_stamp_value = stamp_value.filter(|value| *value != 0.0);
 
         if let Some(node) = &self.node {
             // Register as link destination so we can accept incoming LINKREQUEST.
@@ -1347,15 +1358,25 @@ impl LxmRouter {
     pub fn announce_delivery(&self, delivery_identity: &Identity) {
         if let (Some(node), Some(_dest_hash)) = (&self.node, self.delivery_dest_hash) {
             let app_data = self.build_delivery_announce_data();
-            let dest = Destination::single_in(
-                APP_NAME,
-                &["delivery"],
-                IdentityHash(*delivery_identity.hash()),
-            );
+            let dest = self.delivery_announce_destination(delivery_identity);
             if let Err(err) = node.announce_queued(&dest, delivery_identity, Some(&app_data)) {
                 log::warn!("Failed to queue delivery announce: {:?}", err);
             }
         }
+    }
+
+    /// The delivery destination as it is announced, with the stamp target
+    /// value given at registration (`delivery_destination.set_value`).
+    pub fn delivery_announce_destination(&self, delivery_identity: &Identity) -> Destination {
+        let mut dest = Destination::single_in(
+            APP_NAME,
+            &["delivery"],
+            IdentityHash(*delivery_identity.hash()),
+        );
+        if let Some(value) = self.delivery_stamp_value {
+            dest.set_value(value);
+        }
+        dest
     }
 
     /// Announce the propagation node.
