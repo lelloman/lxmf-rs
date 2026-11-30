@@ -8,10 +8,10 @@ The current upstream reference baseline is:
 - Repository: `git@github.com:markqvist/LXMF.git`
 - Local checkout used: `~/LXMF`
 - Branch: `origin/master`
-- Commit: `101fd447815b4f4f699f8bb700e0df613f71efce`
-- Describe: `1.3.0-1-g101fd44`
-- Commit date: `2026-11-08T11:12:02+01:00`
-- Subject: `Cleanup`
+- Commit: `7dfc8353541f46e1c5aceab4849136dc28bb7855`
+- Describe: `1.3.1`
+- Commit date: `2026-11-17T17:22:05+01:00`
+- Subject: `Todo comment`
 
 The previous major review baseline was `8499729024a4cddfceb47ca07188bb5b1d11d179`
 (`0.9.6`). The upstream range
@@ -102,6 +102,14 @@ MDU, and the medium-aware outbound retry, path-request and slow-path handling.
 The SQLite storage backend (`c7a902f`) is a Python-local persistence choice
 and was closed without porting. Per-commit dispositions are in
 `docs/upstream-lxmf-backlog.md`.
+
+The upstream range
+`101fd447815b4f4f699f8bb700e0df613f71efce..7dfc8353541f46e1c5aceab4849136dc28bb7855`
+(3 commits, LXMF 1.3.1) has been reviewed and ported: message stamps,
+propagation stamps and peering keys made against the non-expanded workblock
+are accepted (`fbcb642`, transitional upstream), `register_delivery_identity`
+takes the delivery announce stamp target value (`442dda3`), and the
+transitional fractional PN cost fallback is marked as such (`7dfc835`).
 
 Interop with this baseline is checked two ways:
 
