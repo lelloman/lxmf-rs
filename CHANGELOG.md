@@ -4,6 +4,13 @@
 
 ### lxmf
 
+- Upstream LXMF 1.3.1 parity (`7dfc835`). Message stamps, propagation
+  stamps and peering keys made against the non-expanded workblock are
+  accepted, as upstream transitionally does, so stamps from senders using
+  it are no longer rejected. `LxmRouter::register_delivery_identity` takes
+  a fourth argument, `stamp_value`, the delivery destination's announce
+  stamp target (`None` keeps the default). New
+  `lxmf_core::stamp::validate_message_stamp`.
 - A propagation node keeps each peer's handled and unhandled messages in an
   ordered set with constant-time lookups, where it scanned lists. A peer
   with a large backlog made every sync offer scan the available messages

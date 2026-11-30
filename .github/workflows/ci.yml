@@ -140,7 +140,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: markqvist/LXMF
-          ref: 101fd447815b4f4f699f8bb700e0df613f71efce
+          ref: 7dfc8353541f46e1c5aceab4849136dc28bb7855
           path: LXMF
 
       - name: Checkout upstream Reticulum

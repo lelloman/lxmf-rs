@@ -6,20 +6,20 @@ closed out.
 
 ## Current State
 
-- Last checked: 2026-11-09
+- Last checked: 2026-11-30
 - Upstream checkout: `/home/lelloman/LXMF`
 - Upstream remote: `git@github.com:markqvist/LXMF.git`
 - Upstream branch: `origin/master`
-- Current upstream head: `101fd447815b4f4f699f8bb700e0df613f71efce`
+- Current upstream head: `7dfc8353541f46e1c5aceab4849136dc28bb7855`
 - Last reviewed Rust-port upstream point:
-  `101fd447815b4f4f699f8bb700e0df613f71efce`
+  `7dfc8353541f46e1c5aceab4849136dc28bb7855`
 - Rust branch at latest review: `dev`
-- Rust port commit: `d700a89` (plus the interop test commit that follows it)
+- Rust port commits: `26ac90d`, `60614ec`, `3429a3a`
 
 The local upstream worktree branch `master` intentionally remains at the older
 `fab12ad` baseline. Do not use its `HEAD` as the reviewed Rust-port baseline;
 the authoritative reviewed commit is recorded in `UPSTREAM.md`. The remote
-`origin/master` was checked at `101fd44` during the 2026-11-09 refresh.
+`origin/master` was checked at `7dfc835` during the 2026-11-30 refresh.
 
 ## Open Upstream Commits
 
@@ -31,8 +31,20 @@ None. Open Rust-side parity gaps (not tied to a new upstream commit):
   matched for channel packets, so there is nothing to wait for yet.
 
 Every commit in
-`fab12ad9bf9f997797034950f289fe41a79dcf5a..101fd447815b4f4f699f8bb700e0df613f71efce`
+`fab12ad9bf9f997797034950f289fe41a79dcf5a..7dfc8353541f46e1c5aceab4849136dc28bb7855`
 is ported, covered by tests, or explicitly closed as metadata/design-equivalent.
+
+## Reviewed 2026-11-30: `101fd44..7dfc835` (LXMF 1.3.1)
+
+Ported one Rust commit per upstream commit. The interop vectors were
+regenerated from upstream `7dfc835` (with the CI-pinned Reticulum
+`c5d205ff`), and the live Python interop run passed 34/34 checks against it.
+
+| Upstream commit | Status |
+| --- | --- |
+| `fbcb642` | Ported by `26ac90d`: message stamps (`validate_message_stamp`, after the ticket check), propagation stamps and peering keys are checked against the non-expanded workblock first, then the expanded one, and a stamp accepted that way is valued against the non-expanded workblock. Upstream marks it transitional. Covered by `upstream_non_expanded_{message,propagation}_stamps_validate`, `upstream_non_expanded_peering_keys_validate` (upstream-generated stamps that the expanded workblock rejects) and `non_expanded_stamps_are_accepted_while_enforcing`. |
+| `442dda3` | Ported by `60614ec`: `register_delivery_identity` takes `stamp_value`, applied to the announced delivery destination with `set_value`; `None` and `0` leave the default, and `lxmd` passes none, as upstream. Covered by `registration_stamp_value_sets_the_delivery_announce_target`. The 1.3.1 version and `rns>=1.6.1` floor are Python package metadata. |
+| `7dfc835` | Ported by `3429a3a`: the fractional PN cost fallback in `pn_costs` carries upstream's "remove after 1.6.2" TODO. |
 
 ## Reviewed 2026-11-09: `795fdaa..101fd44` (LXMF 1.2.0, 1.3.0)
 
