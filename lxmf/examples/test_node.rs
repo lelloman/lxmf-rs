@@ -1170,7 +1170,7 @@ fn main() {
     {
         let mut router = router.lock().unwrap();
         router.set_node(node.clone());
-        router.register_delivery_identity(&identity, None, Some(display_name.clone()));
+        router.register_delivery_identity(&identity, None, Some(display_name.clone()), None);
         router.announce_delivery(&identity);
     }
 

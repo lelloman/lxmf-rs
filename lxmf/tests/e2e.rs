@@ -427,7 +427,12 @@ fn setup_lxmf_node(port: u16, name: &str, stamp_cost: Option<u8>) -> LxmfNodeHan
     {
         let mut r = router.lock().unwrap();
         r.set_node(node.clone());
-        r.register_delivery_identity(&identity, stamp_cost.map(f64::from), Some(name.to_string()));
+        r.register_delivery_identity(
+            &identity,
+            stamp_cost.map(f64::from),
+            Some(name.to_string()),
+            None,
+        );
     }
 
     LxmfNodeHandle {

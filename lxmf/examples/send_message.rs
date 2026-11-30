@@ -175,7 +175,7 @@ fn main() {
     {
         let mut r = router.lock().unwrap();
         r.set_node(node.clone());
-        r.register_delivery_identity(&identity, None, Some("lxmf-rs".to_string()));
+        r.register_delivery_identity(&identity, None, Some("lxmf-rs".to_string()), None);
     }
 
     std::thread::sleep(Duration::from_secs(2));

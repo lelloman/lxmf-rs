@@ -134,6 +134,7 @@ fn main() {
             &identity,
             Some(DELIVERY_STAMP_COST),
             Some("lxmf-rs interop".into()),
+            None,
         );
         r.enable_propagation();
     }

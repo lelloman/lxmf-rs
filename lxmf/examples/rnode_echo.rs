@@ -149,7 +149,7 @@ fn main() {
     {
         let mut r = router.lock().unwrap();
         r.set_node(node.clone());
-        r.register_delivery_identity(&identity, None, Some("rnode-echo".to_string()));
+        r.register_delivery_identity(&identity, None, Some("rnode-echo".to_string()), None);
     }
 
     // Wait for RNode detection + configuration (takes ~4-5s)

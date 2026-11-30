@@ -154,7 +154,7 @@ fn main() {
     {
         let mut r = router.lock().unwrap();
         r.set_node(node.clone());
-        r.register_delivery_identity(&identity, None, Some("lxmf-rs-echo".to_string()));
+        r.register_delivery_identity(&identity, None, Some("lxmf-rs-echo".to_string()), None);
     }
 
     // Wait for connection to establish
