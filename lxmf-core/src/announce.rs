@@ -220,6 +220,8 @@ fn pn_announce_fields_are_valid(arr: &[Value]) -> bool {
 /// The cost triplet a reader should use: the transitional fractional
 /// element [7] when present, otherwise [5].
 fn pn_costs(arr: &[Value]) -> Option<[StampCost; 3]> {
+    // TODO: Transitional mechanism, remove after 1.6.2 (as upstream 7dfc835
+    // notes on `get_outbound_propagation_cost`).
     let costs = if arr.len() > 7 { &arr[7] } else { &arr[5] };
     let costs = costs.as_array()?;
     Some([
