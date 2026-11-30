@@ -47,10 +47,51 @@ pub fn min_accepted_cost(target: StampCost, flexibility: StampCost) -> StampCost
     StampCost::from_fp(target.fp().saturating_sub(flexibility.fp()))
 }
 
+/// The non-expanded workblock (`stamp_workblock(material, no_expand=True)`):
+/// the material itself.
+///
+/// Since upstream `fbcb642` every stamp check first accepts a stamp made
+/// against this workblock, then falls back to the expanded one. Upstream
+/// marks this as a transitional mechanism.
+fn non_expanded_workblock(material: &[u8]) -> Vec<u8> {
+    stamp_workblock(material, 0)
+}
+
+/// Validate a message stamp against its message ID and target cost
+/// (`LXMessage.validate_stamp` after the ticket check), returning the
+/// stamp's value when it is valid.
+///
+/// As upstream since `fbcb642`, a stamp valid against the non-expanded
+/// workblock is accepted first; otherwise the workblock is expanded with
+/// WORKBLOCK_EXPAND_ROUNDS (3000) rounds.
+pub fn validate_message_stamp(
+    message_id: &[u8],
+    stamp: &[u8],
+    target_cost: StampCost,
+) -> Option<StampValue> {
+    let workblock_ne = non_expanded_workblock(message_id);
+    if stamp_valid(stamp, target_cost, &workblock_ne) {
+        return Some(stamp_value(&workblock_ne, stamp));
+    }
+
+    let workblock = stamp_workblock(message_id, WORKBLOCK_EXPAND_ROUNDS);
+    if stamp_valid(stamp, target_cost, &workblock) {
+        Some(stamp_value(&workblock, stamp))
+    } else {
+        None
+    }
+}
+
 /// Validate a peering key against a peering ID and target cost.
 ///
-/// Uses WORKBLOCK_EXPAND_ROUNDS_PEERING (25) rounds.
+/// As upstream since `fbcb642`, a key valid against the non-expanded
+/// workblock is accepted first; otherwise the workblock is expanded with
+/// WORKBLOCK_EXPAND_ROUNDS_PEERING (25) rounds.
 pub fn validate_peering_key(peering_id: &[u8], key: &[u8], target_cost: StampCost) -> bool {
+    if stamp_valid(key, target_cost, &non_expanded_workblock(peering_id)) {
+        return true;
+    }
+
     let workblock = stamp_workblock(peering_id, WORKBLOCK_EXPAND_ROUNDS_PEERING);
     stamp_valid(key, target_cost, &workblock)
 }
@@ -67,6 +108,11 @@ pub struct PnStampResult {
 ///
 /// The stamp is the last STAMP_SIZE bytes. Returns None if data is too short
 /// or stamp is invalid.
+///
+/// As upstream since `fbcb642`, a stamp valid against the non-expanded
+/// workblock is accepted first, and its value taken from that workblock;
+/// otherwise the workblock is expanded with WORKBLOCK_EXPAND_ROUNDS_PN
+/// (1000) rounds.
 pub fn validate_pn_stamp(transient_data: &[u8], target_cost: StampCost) -> Option<PnStampResult> {
     if transient_data.len() <= LXMF_OVERHEAD + STAMP_SIZE {
         return None;
@@ -77,13 +123,18 @@ pub fn validate_pn_stamp(transient_data: &[u8], target_cost: StampCost) -> Optio
     let stamp = &transient_data[split..];
 
     let transient_id = sha256(lxm_data);
-    let workblock = stamp_workblock(&transient_id, WORKBLOCK_EXPAND_ROUNDS_PN);
 
-    if !stamp_valid(stamp, target_cost, &workblock) {
-        return None;
-    }
+    let workblock_ne = non_expanded_workblock(&transient_id);
+    let value = if stamp_valid(stamp, target_cost, &workblock_ne) {
+        stamp_value(&workblock_ne, stamp)
+    } else {
+        let workblock = stamp_workblock(&transient_id, WORKBLOCK_EXPAND_ROUNDS_PN);
+        if !stamp_valid(stamp, target_cost, &workblock) {
+            return None;
+        }
+        stamp_value(&workblock, stamp)
+    };
 
-    let value = stamp_value(&workblock, stamp);
     Some(PnStampResult {
         transient_id,
         lxm_data: lxm_data.to_vec(),

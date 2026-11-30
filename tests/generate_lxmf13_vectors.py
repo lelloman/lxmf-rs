@@ -297,7 +297,7 @@ def pn_stamps():
         )
         transient_data = lxm_data + stamp
         tid, _, validated_value, _ = LXStamper.validate_pn_stamp(transient_data, cost)
-        rejected = LXStamper.validate_pn_stamp(transient_data, value + 1.0)[0] is None
+        rejected = LXStamper.validate_pn_stamp(transient_data, validated_value + 1.0)[0] is None
         vectors.append(
             {
                 "transient_data": b64(transient_data),
@@ -330,6 +330,69 @@ def peering_keys():
     return vectors
 
 
+def non_expanded_stamps():
+    """Stamps made against the non-expanded workblock (upstream fbcb642).
+
+    Upstream transitionally accepts these in LXMessage.validate_stamp,
+    LXStamper.validate_pn_stamp and LXStamper.validate_peering_key, trying
+    the non-expanded workblock before the expanded one. Each stamp is
+    regenerated until the expanded workblock rejects it, so every vector
+    depends on the non-expanded check.
+    """
+    vectors = {"messages": [], "pn_stamps": [], "peering_keys": []}
+
+    def non_expanded_only(material, cost, expand_rounds):
+        expanded = LXStamper.stamp_workblock(material, expand_rounds=expand_rounds)
+        while True:
+            stamp, _ = LXStamper.generate_stamp(material, cost, no_expand=True)
+            if not LXStamper.stamp_valid(stamp, cost, expanded):
+                return stamp
+
+    for i, cost in enumerate([6.0, 7.5]):
+        message_id = RNS.Identity.full_hash(b"ne-message-%d" % i)
+        stamp = non_expanded_only(message_id, cost, LXStamper.WORKBLOCK_EXPAND_ROUNDS)
+        message = types.SimpleNamespace(message_id=message_id, stamp=stamp, stamp_value=None)
+        valid = LXMessage.validate_stamp(message, cost)
+        vectors["messages"].append(
+            {
+                "message_id": b64(message_id),
+                "target_cost": cost,
+                "stamp": b64(stamp),
+                "valid": bool(valid),
+                "value": message.stamp_value,
+            }
+        )
+
+    for i, cost in enumerate([4.5, 6.0]):
+        lxm_data = RNS.Identity.full_hash(b"ne-dest-%d" % i)[:16] + os.urandom(140)
+        transient_id = RNS.Identity.full_hash(lxm_data)
+        stamp = non_expanded_only(transient_id, cost, LXStamper.WORKBLOCK_EXPAND_ROUNDS_PN)
+        transient_data = lxm_data + stamp
+        tid, _, value, _ = LXStamper.validate_pn_stamp(transient_data, cost)
+        vectors["pn_stamps"].append(
+            {
+                "transient_data": b64(transient_data),
+                "target_cost": cost,
+                "transient_id": b64(tid) if tid else None,
+                "value": value,
+            }
+        )
+
+    for i, cost in enumerate([5.5, 7.25]):
+        peering_id = RNS.Identity.full_hash(b"ne-remote-%d" % i)[:16] + RNS.Identity.full_hash(b"ne-local-%d" % i)[:16]
+        key = non_expanded_only(peering_id, cost, LXStamper.WORKBLOCK_EXPAND_ROUNDS_PEERING)
+        vectors["peering_keys"].append(
+            {
+                "peering_id": b64(peering_id),
+                "cost": cost,
+                "peering_key": b64(key),
+                "valid": bool(LXStamper.validate_peering_key(peering_id, key, cost)),
+            }
+        )
+
+    return vectors
+
+
 def main():
     out_path = sys.argv[1] if len(sys.argv) > 1 else "tests/fixtures/lxmf13_vectors.json"
     vectors = {
@@ -349,6 +412,7 @@ def main():
         "generated_stamps": generated_stamps(),
         "pn_stamps": pn_stamps(),
         "peering_keys": peering_keys(),
+        "non_expanded_stamps": non_expanded_stamps(),
     }
     with open(out_path, "w") as f:
         json.dump(vectors, f, indent=2)

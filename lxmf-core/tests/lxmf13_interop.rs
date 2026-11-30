@@ -407,3 +407,124 @@ fn upstream_peering_keys_validate() {
         assert_eq!(stamp::stamp_value(&workblock, &key).as_f64(), v.value);
     }
 }
+
+#[derive(Deserialize)]
+struct NonExpandedStamps {
+    messages: Vec<NonExpandedMessageStamp>,
+    pn_stamps: Vec<NonExpandedPnStamp>,
+    peering_keys: Vec<NonExpandedPeeringKey>,
+}
+
+#[derive(Deserialize)]
+struct NonExpandedMessageStamp {
+    message_id: String,
+    target_cost: f64,
+    stamp: String,
+    valid: bool,
+    value: f64,
+}
+
+#[derive(Deserialize)]
+struct NonExpandedPnStamp {
+    transient_data: String,
+    target_cost: f64,
+    transient_id: String,
+    value: f64,
+}
+
+#[derive(Deserialize)]
+struct NonExpandedPeeringKey {
+    peering_id: String,
+    cost: f64,
+    peering_key: String,
+    valid: bool,
+}
+
+fn non_expanded_vectors() -> NonExpandedStamps {
+    #[derive(Deserialize)]
+    struct File {
+        non_expanded_stamps: NonExpandedStamps,
+    }
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../tests/fixtures/lxmf13_vectors.json"
+    );
+    let file: File = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    file.non_expanded_stamps
+}
+
+/// Upstream `fbcb642`: message stamps made against the non-expanded
+/// workblock are accepted, valued against that workblock.
+#[test]
+fn upstream_non_expanded_message_stamps_validate() {
+    for v in non_expanded_vectors().messages {
+        let message_id = b64(&v.message_id);
+        let stamp_bytes = b64(&v.stamp);
+        assert!(v.valid, "upstream accepts the non-expanded stamp");
+        // The fallback is what accepts it: the expanded workblock does not.
+        let expanded = stamp::stamp_workblock(&message_id, WORKBLOCK_EXPAND_ROUNDS);
+        assert!(!stamp::stamp_valid(
+            &stamp_bytes,
+            cost(v.target_cost),
+            &expanded
+        ));
+
+        let value = stamp::validate_message_stamp(&message_id, &stamp_bytes, cost(v.target_cost))
+            .expect("non-expanded message stamp accepted");
+        assert_eq!(value.as_f64(), v.value);
+    }
+}
+
+/// Upstream `fbcb642`: propagation stamps made against the non-expanded
+/// workblock are accepted, valued against that workblock.
+#[test]
+fn upstream_non_expanded_propagation_stamps_validate() {
+    for v in non_expanded_vectors().pn_stamps {
+        let data = b64(&v.transient_data);
+        let result = stamp::validate_pn_stamp(&data, cost(v.target_cost))
+            .expect("valid non-expanded PN stamp");
+        assert_eq!(result.transient_id.to_vec(), b64(&v.transient_id));
+        assert_eq!(result.value.as_f64(), v.value);
+
+        let expanded = stamp::stamp_workblock(&result.transient_id, WORKBLOCK_EXPAND_ROUNDS_PN);
+        assert!(!stamp::stamp_valid(
+            &result.stamp,
+            cost(v.target_cost),
+            &expanded
+        ));
+    }
+}
+
+/// Upstream `fbcb642`: peering keys made against the non-expanded
+/// workblock are accepted.
+#[test]
+fn upstream_non_expanded_peering_keys_validate() {
+    for v in non_expanded_vectors().peering_keys {
+        let peering_id = b64(&v.peering_id);
+        let key = b64(&v.peering_key);
+        assert!(v.valid, "upstream accepts the non-expanded peering key");
+        assert!(stamp::validate_peering_key(&peering_id, &key, cost(v.cost)));
+
+        let expanded = stamp::stamp_workblock(&peering_id, WORKBLOCK_EXPAND_ROUNDS_PEERING);
+        assert!(!stamp::stamp_valid(&key, cost(v.cost), &expanded));
+    }
+}
+
+/// A stamp valid against neither workblock is still rejected.
+#[test]
+fn stamps_valid_against_neither_workblock_are_rejected() {
+    let message_id = [0x42u8; 32];
+    let stamp_bytes = [0u8; 32];
+    let target = cost(16.0);
+    assert!(!stamp::stamp_valid(
+        &stamp_bytes,
+        target,
+        &stamp::stamp_workblock(&message_id, 0)
+    ));
+    assert!(stamp::validate_message_stamp(&message_id, &stamp_bytes, target).is_none());
+    assert!(!stamp::validate_peering_key(
+        &message_id,
+        &stamp_bytes,
+        target
+    ));
+}

@@ -190,3 +190,26 @@ fn stamps_are_validated_and_reported_whenever_a_cost_is_set() {
     assert_eq!(seen[0].0, Some(true));
     assert!(seen[0].1.unwrap() >= 2.5);
 }
+
+/// Upstream `fbcb642`: a delivered message whose stamp was made against the
+/// non-expanded workblock is accepted while enforcing, and its value is
+/// taken from that workblock.
+#[test]
+fn non_expanded_stamps_are_accepted_while_enforcing() {
+    let alice = Identity::new(&mut rns_crypto::OsRng);
+    let bob = Identity::new(&mut rns_crypto::OsRng);
+    let plain = signed(&alice, delivery_hash(&bob), vec![], None);
+
+    let cost = StampCost::from_f64(6.0);
+    let cancel = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let (stamp, _) =
+        lxmf_rs::stamper::generate_stamp(&plain.message_hash, cost, 0, cancel).unwrap();
+    let stamped = message::attach_stamp(&plain.packed, &stamp).unwrap();
+    let workblock_ne = lxmf_core::stamp::stamp_workblock(&plain.message_hash, 0);
+    let expected = lxmf_core::stamp::stamp_value(&workblock_ne, &stamp).as_f64();
+
+    let mut enforcing = receiver(&temp_dir("non_expanded"), &bob, Some(6.0));
+    let seen = capture(&mut enforcing);
+    enforcing.lxmf_delivery(&stamped, true, "Curve25519", DeliveryMethod::Direct);
+    assert_eq!(*seen.lock().unwrap(), vec![(Some(true), Some(expected))]);
+}
