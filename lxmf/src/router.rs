@@ -2973,17 +2973,14 @@ impl LxmRouter {
                         &inbound_tickets,
                     ) {
                         (true, Some(f64::from(value)))
+                    } else if let Some(value) = lxmf_core::stamp::validate_message_stamp(
+                        &result.message_hash,
+                        stamp,
+                        stamp_cost,
+                    ) {
+                        (true, Some(value.as_f64()))
                     } else {
-                        let workblock = lxmf_core::stamp::stamp_workblock(
-                            &result.message_hash,
-                            WORKBLOCK_EXPAND_ROUNDS,
-                        );
-                        if lxmf_core::stamp::stamp_valid(stamp, stamp_cost, &workblock) {
-                            let value = lxmf_core::stamp::stamp_value(&workblock, stamp);
-                            (true, Some(value.as_f64()))
-                        } else {
-                            (false, None)
-                        }
+                        (false, None)
                     }
                 }
             };

@@ -1,8 +1,8 @@
 {
   "upstream": {
-    "lxmf_version": "1.3.0",
+    "lxmf_version": "1.3.1",
     "rns_version": "1.6.0",
-    "lxmf_commit": "101fd447815b4f4f699f8bb700e0df613f71efce",
+    "lxmf_commit": "7dfc8353541f46e1c5aceab4849136dc28bb7855",
     "rns_commit": "c5d205ffea16ef4519150745edf644dd03e48e5f"
   },
   "constants": {
@@ -141,8 +141,8 @@
       "peering_cost": 18.0,
       "node_name": "PN Alpha",
       "implementation": "lxmd",
-      "version": "1.3.0",
-      "app_data": "mMLOaOd4AMPNAQDNKACTEAMSg8z+pGx4bWQApTEuMy4wAcQIUE4gQWxwaGGTy0AwAAAAAAAAy0AIAAAAAAAAy0AyAAAAAAAA",
+      "version": "1.3.1",
+      "app_data": "mMLOaOd4AMPNAQDNKACTEAMSg8z+pGx4bWQApTEuMy4xAcQIUE4gQWxwaGGTy0AwAAAAAAAAy0AIAAAAAAAAy0AyAAAAAAAA",
       "valid": true,
       "pn_stamp_cost": 16.0,
       "pn_name": "PN Alpha"
@@ -158,8 +158,8 @@
       "peering_cost": 18.75,
       "node_name": null,
       "implementation": "lxmd",
-      "version": "1.3.0",
-      "app_data": "mMLOaOd4AMPNAQDNKACTEQMTgsz+pGx4bWQApTEuMy4wk8tAMIAAAAAAAMtAAgAAAAAAAMtAMsAAAAAAAA==",
+      "version": "1.3.1",
+      "app_data": "mMLOaOd4AMPNAQDNKACTEQMTgsz+pGx4bWQApTEuMy4xk8tAMIAAAAAAAMtAAgAAAAAAAMtAMsAAAAAAAA==",
       "valid": true,
       "pn_stamp_cost": 16.5,
       "pn_name": null
@@ -175,8 +175,8 @@
       "peering_cost": 20.0,
       "node_name": "Float Limits",
       "implementation": "lxmd",
-      "version": "1.3.0",
-      "app_data": "mMLOaOd4AMPLQHAAAAAAAADLQMQAAAAAAACTEQMUg8z+pGx4bWQApTEuMy4wAcQMRmxvYXQgTGltaXRzk8tAMQAAAAAAAMtACAAAAAAAAMtANAAAAAAAAA==",
+      "version": "1.3.1",
+      "app_data": "mMLOaOd4AMPLQHAAAAAAAADLQMQAAAAAAACTEQMUg8z+pGx4bWQApTEuMy4xAcQMRmxvYXQgTGltaXRzk8tAMQAAAAAAAMtACAAAAAAAAMtANAAAAAAAAA==",
       "valid": true,
       "pn_stamp_cost": 17.0,
       "pn_name": "Float Limits"
@@ -192,8 +192,8 @@
       "peering_cost": 18.0,
       "node_name": "Static",
       "implementation": "lxmd",
-      "version": "1.3.0",
-      "app_data": "mMLOaOd4AMLMgM0QAJMNABKDzP6kbHhtZAClMS4zLjABxAZTdGF0aWOTy0AqAAAAAAAAywAAAAAAAAAAy0AyAAAAAAAA",
+      "version": "1.3.1",
+      "app_data": "mMLOaOd4AMLMgM0QAJMNABKDzP6kbHhtZAClMS4zLjEBxAZTdGF0aWOTy0AqAAAAAAAAywAAAAAAAAAAy0AyAAAAAAAA",
       "valid": true,
       "pn_stamp_cost": 13.0,
       "pn_name": "Static"
@@ -1164,39 +1164,39 @@
       "material": "l2I8hX/wKP5F9z/PDeX/pue8hLtgC5WDqgXxY5+/2+k=",
       "rounds": 25,
       "cost": 6.5,
-      "stamp": "IgoHsZorlcTp3bfiZ/mdprap2NUdbx8zg++ALH8qToc=",
-      "value": 7.61328125
+      "stamp": "hydcOiAVOE5K6k41tt3H9sLsS4bPof3LZLnJM4McFo8=",
+      "value": 6.58984375
     },
     {
       "material": "1FbiZPMVhkF8t2NOcIQzxr4J9k4RZPWLp7dCA5t9Fnk=",
       "rounds": 25,
       "cost": 8.25,
-      "stamp": "8wAwFzJPcka/USIETRNxIkc2GKa8PVAYYmO0MCBsjB0=",
-      "value": 8.65625
+      "stamp": "kOUpxHhKktccGD9STkl8X0KdOV/oNBOLTNUIbAuY8NM=",
+      "value": 9.31640625
     },
     {
       "material": "3YdfFhI1XWtmwXCkeNSrn+Hu883OrcXtlODo/P+6D+o=",
       "rounds": 1000,
       "cost": 7.0,
-      "stamp": "APFa0yJbV/Ijv4Bd+uN1CIVGfVJEW7EF7Ps7EFxeSYM=",
-      "value": 7.15625
+      "stamp": "fc4SImQFJQBIAlBKjLHByjuvt4y9RtSoiBPIk1O8Jvs=",
+      "value": 8.57421875
     }
   ],
   "pn_stamps": [
     {
-      "transient_data": "N4YNVvbNI3ru7mbLfWf7OLMown7wVg0+QlVxD4Pd1CR4AOSU1XWKmkB6+1FaQJnTzWEcPDBz81RxfTv6pYy4/qjXeWHtcNtqG1erf0uRdbTvpzA6UuTcQRSOT5Ac0BwKT/nmNit8FYVhPj1dcWNdNfqdT5paaLkS4gZQHk1TMI+PtOFQfpIG8rT1ya0YGdkxTDibBc9trjrCFrtswz/0i7RseKknPKPRnsZsrYblYUjbO8EOv7b0UChe5yc=",
+      "transient_data": "N4YNVvbNI3ru7mbLfWf7OI7qwAk491BxJ0jgfxMZ1uQqUvxHfzYBlDJYvF4lC3uDqVuqbQnACxWi4ECsS/VuQKpWg34JhiCSOEru6+HvVq4Dv8r4RlyRKUOKGJmroF+Mg81tWi5GqJQfhAMNxBhHucfr91LZpkvDg0LydRvPwZf84ES6rWBWbVDVDClJkT3UMiuZOWI2urOhDrKM1dHxTl4jUesMT01PgIOLfDPMsl6Nyq8XHlo5fUs5D5I=",
       "target_cost": 4.5,
-      "transient_id": "4FzljUqQXmmCE3aBk33+zdLad9joHGLv2SU+zRNNjc0=",
-      "value": 6.2265625,
-      "quantized_value": 6.2265625,
+      "transient_id": "zgFVpipsSX08roCGpfr4WFs2/r81fap9DD8N5GTsZJg=",
+      "value": 6.171875,
+      "quantized_value": 6.171875,
       "rejected_above_value": true
     },
     {
-      "transient_data": "9fGxTlKQIIogTLTBZN8DsGkWaDNSF4CCOjSc1g/ZCbocS8A84Gg4fGw2m0rzLS0UC/Z6otBLTVlwXGgOrnr4axgMKEim6GxmM3adg/YLZmgwPIbjoweQ9H4Bj620h5ReHfcHs1/VSqevrbUXI1EePfWZ6D9t8tJQRHK7vT40dhRSndh8kFeNE44tq4I+JxlzhNpJ7tHji2jYc6UFylbFvVz01AX8Eg1EcqLmToIn/6Y/YMRDDb2/kxC9aXw=",
+      "transient_data": "9fGxTlKQIIogTLTBZN8DsGcvl1ViS2Sq/sXbs1W0qOhzcosxKmW3Ft08SKztPh8huWeC3vJnTzfSoo9PRqcO899BnEk7+G7oGoJnes0EA3sabLAZLfxugizjs1K2AxH8Ouk5WFRGny/ypcBIOThlPJ8tiNbfFXfqgTOvs+eORt3K+gk2EF1PCyYHFmiou5tquMEtpStOxPiCw57z/VVw1G+bIskdKQADvnT15mA7wPB300UxGCqFots+qY8=",
       "target_cost": 6.0,
-      "transient_id": "QtpWA/E6A0Up85/YIi6IrdxtDi686V0tam0caXZ4BVg=",
-      "value": 6.27734375,
-      "quantized_value": 6.27734375,
+      "transient_id": "ayEeUX/yOTDuT5Tx3D8QXF57T2tweQwroJBtsayAbjk=",
+      "value": 6.390625,
+      "quantized_value": 6.390625,
       "rejected_above_value": true
     }
   ],
@@ -1204,16 +1204,62 @@
     {
       "peering_id": "2XlJpZ4ZclDdwdAtetKBdHKlEhGi6uK7p964OSqlbEw=",
       "cost": 5.5,
-      "peering_key": "qGbIf/bX4tSxPBhPsZ2QlzvLO7brgBVcymVNQs8qVzs=",
-      "value": 5.60546875,
+      "peering_key": "Du0xurAjvO5BE3C+pFdUFNPwrKK8jQGO8KtqptAuK1E=",
+      "value": 8.12109375,
       "valid": true
     },
     {
       "peering_id": "nemAqjNd8q8n6kxkDAmHjFnifA83KcHrFMMIhq+tYc0=",
       "cost": 7.25,
-      "peering_key": "QkL9MJYwPnwmzDfhRXgq4B6KXnvPE0aM7FvdUmTXm/E=",
-      "value": 10.56640625,
+      "peering_key": "gPwy6GUI7qqLX6B4k482dbmvyxuUXwaxpm7uRe8uGSU=",
+      "value": 10.06640625,
       "valid": true
     }
-  ]
+  ],
+  "non_expanded_stamps": {
+    "messages": [
+      {
+        "message_id": "r763byRJfLGmsPIe3rF0DmZkGMPgfllrmYClhIuhRLM=",
+        "target_cost": 6.0,
+        "stamp": "G+MiW++fAUtthMIN3aWEhKqqWv2Xv1EU1hgJSi7CRtA=",
+        "valid": true,
+        "value": 6.09765625
+      },
+      {
+        "message_id": "fI95eltlveDnMZNC40GVad0EcM2l6H28cBTJbRdQq54=",
+        "target_cost": 7.5,
+        "stamp": "y4okb1mpU4IfafobNFxMT57Ns8DWlmGIwb+FcyShRe4=",
+        "valid": true,
+        "value": 8.0390625
+      }
+    ],
+    "pn_stamps": [
+      {
+        "transient_data": "CCDdVz22DKbLQCI3c/qD21kzwwYzhNqfDESfC2UOgPCVeiS6ZOiiO8mT0ajq5T6BEHpFyPeHkjf8tgdXb3lL6a3eoDQ7fqw5NiUJd+KPD0umqh1oF4etIfAbCBv/ZhdhP2LsttX3cSfZ1y7XV77N0SyBZf8lsYqcSaN2IXgjULFnL7Mq9kTYw1iEFv3VUOk7eW3l/9aKSciJ7nxoXRsNY3zJmj3h3EeeNolKmis5JKBfWIJ/l65R9vN0XBg=",
+        "target_cost": 4.5,
+        "transient_id": "K9t5oZ6BQPb6FGYMfw5o3LFDdH6CW5xatGtWBpBdu6c=",
+        "value": 4.62890625
+      },
+      {
+        "transient_data": "ZQy2gjTD9gJjHBChWqp0+CnvO5lEogsJlKjamTdOwFjs08EfM4AOh1pJk4C6tkkqEhzrtNZG0DnRIsoYcp+UywxMhGQOJXoEivk0jz30ENKSm5aTINo74Zz0UMA88DLbg1HWtLSNAlcIdcdEG+1NixnXNrUA5VjzL19SJNpZcoD9f8rY59LKcMOM5SpB+C4ISotEUt3Fn6PAqIb+eH2VqZOzGNd1lcDQQFhOgI1AnnRY4x4m4EyCecIpPUU=",
+        "target_cost": 6.0,
+        "transient_id": "9l04swt7aaI11dvKUDeP7mKL306n/C4Xr3TfrBVsszc=",
+        "value": 6.53515625
+      }
+    ],
+    "peering_keys": [
+      {
+        "peering_id": "6U0GaIljO6l4EdJyrUMgKLQ/ynOZv+KTGD7usOU/bPs=",
+        "cost": 5.5,
+        "peering_key": "E9L4gJ+Jyz+hKGhVWMvFI9pWb8WRfzSQQeI2D76Kydo=",
+        "valid": true
+      },
+      {
+        "peering_id": "H+GMS+G9q4nzCL0Ieyh7s0BOn+fgAYizwksxeSv6WL8=",
+        "cost": 7.25,
+        "peering_key": "qYvVe/ZlZB1CVIiyaRG8g+bVR9oc9ukFv+gDlLnj6Ag=",
+        "valid": true
+      }
+    ]
+  }
 }
