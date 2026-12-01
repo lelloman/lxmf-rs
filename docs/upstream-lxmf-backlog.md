@@ -14,7 +14,7 @@ closed out.
 - Last reviewed Rust-port upstream point:
   `7dfc8353541f46e1c5aceab4849136dc28bb7855`
 - Rust branch at latest review: `dev`
-- Rust port commits: `26ac90d`, `60614ec`, `3429a3a`
+- Rust port commits: `191ec00`, `7fefb11`, `517262d`
 
 The local upstream worktree branch `master` intentionally remains at the older
 `fab12ad` baseline. Do not use its `HEAD` as the reviewed Rust-port baseline;
@@ -42,9 +42,9 @@ regenerated from upstream `7dfc835` (with the CI-pinned Reticulum
 
 | Upstream commit | Status |
 | --- | --- |
-| `fbcb642` | Ported by `26ac90d`: message stamps (`validate_message_stamp`, after the ticket check), propagation stamps and peering keys are checked against the non-expanded workblock first, then the expanded one, and a stamp accepted that way is valued against the non-expanded workblock. Upstream marks it transitional. Covered by `upstream_non_expanded_{message,propagation}_stamps_validate`, `upstream_non_expanded_peering_keys_validate` (upstream-generated stamps that the expanded workblock rejects) and `non_expanded_stamps_are_accepted_while_enforcing`. |
-| `442dda3` | Ported by `60614ec`: `register_delivery_identity` takes `stamp_value`, applied to the announced delivery destination with `set_value`; `None` and `0` leave the default, and `lxmd` passes none, as upstream. Covered by `registration_stamp_value_sets_the_delivery_announce_target`. The 1.3.1 version and `rns>=1.6.1` floor are Python package metadata. |
-| `7dfc835` | Ported by `3429a3a`: the fractional PN cost fallback in `pn_costs` carries upstream's "remove after 1.6.2" TODO. |
+| `fbcb642` | Ported by `191ec00`: message stamps (`validate_message_stamp`, after the ticket check), propagation stamps and peering keys are checked against the non-expanded workblock first, then the expanded one, and a stamp accepted that way is valued against the non-expanded workblock. Upstream marks it transitional. Covered by `upstream_non_expanded_{message,propagation}_stamps_validate`, `upstream_non_expanded_peering_keys_validate` (upstream-generated stamps that the expanded workblock rejects) and `non_expanded_stamps_are_accepted_while_enforcing`. |
+| `442dda3` | Ported by `7fefb11`: `register_delivery_identity` takes `stamp_value`, applied to the announced delivery destination with `set_value`; `None` and `0` leave the default, and `lxmd` passes none, as upstream. Covered by `registration_stamp_value_sets_the_delivery_announce_target`. The 1.3.1 version and `rns>=1.6.1` floor are Python package metadata. |
+| `7dfc835` | Ported by `517262d`: the fractional PN cost fallback in `pn_costs` carries upstream's "remove after 1.6.2" TODO. |
 
 ## Reviewed 2026-11-09: `795fdaa..101fd44` (LXMF 1.2.0, 1.3.0)
 
