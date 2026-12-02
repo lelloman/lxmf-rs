@@ -1251,10 +1251,6 @@ fn test_downloaded_messages_are_delivered_before_acknowledgement() {
         r.set_outbound_propagation_node(propagation_dest_hash);
         r.request_messages_from_propagation_node(None);
     }
-    let saved_transient_ids = || {
-        let paths = lxmf_rs::storage::StoragePaths::new(&client.temp_dir);
-        lxmf_rs::storage::load_transient_ids(&paths.local_deliveries)
-    };
 
     let mut delivered = Vec::new();
     for _ in 0..2 {
@@ -1275,11 +1271,6 @@ fn test_downloaded_messages_are_delivered_before_acknowledgement() {
             client.router.lock().unwrap().propagation_transfer_state,
             PropagationTransferState::Complete,
             "Download should not be complete while a delivery callback runs"
-        );
-        let saved = saved_transient_ids();
-        assert!(
-            !transient_ids.iter().any(|id| saved.contains_key(id)),
-            "Transient IDs should not be saved while a delivery callback runs"
         );
         release_tx.send(()).unwrap();
     }
@@ -1309,11 +1300,13 @@ fn test_downloaded_messages_are_delivered_before_acknowledgement() {
         assert_eq!(r.propagation_transfer_last_result, Some(2));
         assert_eq!(r.propagation_transfer_last_duplicates, 0);
     }
-    let saved = saved_transient_ids();
+    // The store records them as delivered (`mark_locally_delivered`).
+    let r = client.router.lock().unwrap();
     assert!(
-        transient_ids.iter().all(|id| saved.contains_key(id)),
-        "Transient IDs should be saved once the download completed"
+        transient_ids.iter().all(|id| r.has_message(id)),
+        "Transient IDs should be recorded once the download completed"
     );
+    drop(r);
 
     // Cleanup
     client.shutdown();

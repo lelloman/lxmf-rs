@@ -33,6 +33,15 @@ fn delivery_hash(identity: &Identity) -> [u8; 16] {
 
 /// A router receiving for `identity`, with the given inbound stamp cost.
 fn receiver(dir: &Path, identity: &Identity, cost: Option<f64>) -> LxmRouter {
+    receiver_with(dir, identity, cost, false)
+}
+
+/// As [`receiver`]; with `legacy`, its `state.db` cannot be opened (a
+/// directory is in its place), so it uses the legacy file-based caches.
+fn receiver_with(dir: &Path, identity: &Identity, cost: Option<f64>, legacy: bool) -> LxmRouter {
+    if legacy {
+        std::fs::create_dir_all(dir.join("lxmf").join("state.db")).unwrap();
+    }
     let mut router = LxmRouter::new(
         Identity::from_private_key(&identity.get_private_key().unwrap()),
         RouterConfig {
@@ -41,6 +50,7 @@ fn receiver(dir: &Path, identity: &Identity, cost: Option<f64>) -> LxmRouter {
             ..RouterConfig::default()
         },
     );
+    assert_eq!(router.store.is_none(), legacy);
     router.delivery_dest_hash = Some(delivery_hash(identity));
     router.set_inbound_stamp_cost(cost);
     router
@@ -79,12 +89,22 @@ fn capture(router: &mut LxmRouter) -> Seen {
 
 #[test]
 fn tickets_round_trip_through_router_and_persist() {
+    tickets_round_trip(false);
+}
+
+/// The same with the legacy `available_tickets` file.
+#[test]
+fn tickets_round_trip_through_router_and_persist_without_store() {
+    tickets_round_trip(true);
+}
+
+fn tickets_round_trip(legacy: bool) {
     let dir = temp_dir("roundtrip");
     let alice = Identity::new(&mut rns_crypto::OsRng);
     let bob = Identity::new(&mut rns_crypto::OsRng);
 
     // Bob issues a ticket to Alice and sends it in a message.
-    let mut bob_router = receiver(&temp_dir("bob"), &bob, None);
+    let mut bob_router = receiver_with(&temp_dir("bob"), &bob, None, legacy);
     let (expires, ticket) = bob_router.generate_ticket(delivery_hash(&alice)).unwrap();
     assert!(
         bob_router.generate_ticket(delivery_hash(&alice)).unwrap().1 == ticket,
@@ -92,7 +112,7 @@ fn tickets_round_trip_through_router_and_persist() {
     );
 
     // Alice learns it from the signed message.
-    let mut alice_router = receiver(&dir, &alice, None);
+    let mut alice_router = receiver_with(&dir, &alice, None, legacy);
     alice_router
         .identity_cache
         .insert(delivery_hash(&bob), bob.get_public_key().unwrap());
@@ -104,18 +124,22 @@ fn tickets_round_trip_through_router_and_persist() {
     );
     alice_router.lxmf_delivery(&packed.packed, true, "Curve25519", DeliveryMethod::Direct);
     assert_eq!(
-        alice_router
-            .tickets
-            .get_outbound_ticket(&delivery_hash(&bob)),
-        Some(&ticket[..])
+        alice_router.get_outbound_ticket(&delivery_hash(&bob)),
+        Some(ticket.clone())
+    );
+    assert_eq!(
+        alice_router.get_outbound_ticket_expiry(&delivery_hash(&bob)),
+        Some(expires)
     );
 
-    // Persisted in upstream's format and reloaded on start.
-    let reloaded = receiver(&dir, &alice, None);
+    // Persisted (in `state.db`, or upstream's legacy file) and reloaded on
+    // start.
+    let reloaded = receiver_with(&dir, &alice, None, legacy);
     assert_eq!(
-        reloaded.tickets.get_outbound_ticket(&delivery_hash(&bob)),
-        Some(&ticket[..])
+        reloaded.get_outbound_ticket(&delivery_hash(&bob)),
+        Some(ticket.clone())
     );
+    drop(reloaded);
 
     // Alice's message to Bob is stamped with the ticket instead of
     // proof-of-work, even though Bob announced a stamp cost.

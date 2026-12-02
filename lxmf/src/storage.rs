@@ -20,6 +20,8 @@ pub struct StoragePaths {
     pub outbound_stamp_costs: PathBuf,
     pub available_tickets: PathBuf,
     pub node_stats: PathBuf,
+    /// The SQLite state store (`LXMFStore`).
+    pub state_db: PathBuf,
 }
 
 impl StoragePaths {
@@ -34,6 +36,7 @@ impl StoragePaths {
             outbound_stamp_costs: base.join("outbound_stamp_costs"),
             available_tickets: base.join("available_tickets"),
             node_stats: base.join("node_stats"),
+            state_db: base.join("state.db"),
             base,
         }
     }
