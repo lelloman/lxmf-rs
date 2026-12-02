@@ -14,6 +14,7 @@ rns-core = { workspace = true, features = ["std"] }
 rns-net.workspace = true
 log.workspace = true
 rayon.workspace = true
+hashbrown.workspace = true
 
 [target.'cfg(all(target_os = "linux", target_env = "gnu"))'.dependencies]
 libc = "0.2"

@@ -57,10 +57,11 @@ fn test_store_message_basic() {
     assert_eq!(entry.stamp_value, sv(16));
     assert_eq!(entry.size, lxm_data.len() + STAMP_SIZE);
     assert!(entry.has_stamp);
-    assert!(entry.filepath.exists());
+    let path = store.message_path(&tid).unwrap();
+    assert!(path.exists());
 
     // Verify file contents
-    let file_data = fs::read(&entry.filepath).unwrap();
+    let file_data = fs::read(&path).unwrap();
     assert_eq!(&file_data[..lxm_data.len()], &lxm_data[..]);
     assert_eq!(&file_data[lxm_data.len()..], &stamp[..]);
 
@@ -76,10 +77,10 @@ fn test_store_message_leaves_no_atomic_temp_file() {
     let lxm_data = make_lxm_data(&dest, b"atomic write payload");
 
     let tid = store.store_message(&lxm_data, None, sv(0), None).unwrap();
-    let entry = store.entries.get(&tid).unwrap();
+    let path = store.message_path(&tid).unwrap();
 
-    assert!(entry.filepath.exists());
-    assert_eq!(fs::read(&entry.filepath).unwrap(), lxm_data);
+    assert!(path.exists());
+    assert_eq!(fs::read(&path).unwrap(), lxm_data);
 
     let temp_files: Vec<_> = fs::read_dir(&dir)
         .unwrap()
@@ -557,28 +558,17 @@ fn test_peer_tracking() {
 
     store.add_unhandled_peer(&tid, peer1);
     store.add_unhandled_peer(&tid, peer2);
-    {
-        let entry = store.entries.get(&tid).unwrap();
-        assert_eq!(entry.unhandled_peers.len(), 2);
-        assert_eq!(entry.handled_peers.len(), 0);
-    }
+    assert_eq!(store.unhandled_peers(&tid), vec![peer1, peer2]);
+    assert!(store.handled_peers(&tid).is_empty());
 
     // Mark peer1 as handled
     store.add_handled_peer(&tid, peer1);
-    {
-        let entry = store.entries.get(&tid).unwrap();
-        assert_eq!(entry.handled_peers.len(), 1);
-        assert_eq!(entry.unhandled_peers.len(), 1);
-        assert!(entry.handled_peers.contains(&peer1));
-        assert!(!entry.unhandled_peers.contains(&peer1));
-    }
+    assert_eq!(store.handled_peers(&tid), vec![peer1]);
+    assert_eq!(store.unhandled_peers(&tid), vec![peer2]);
 
     // Duplicate add should be idempotent
     store.add_handled_peer(&tid, peer1);
-    {
-        let entry = store.entries.get(&tid).unwrap();
-        assert_eq!(entry.handled_peers.len(), 1);
-    }
+    assert_eq!(store.handled_peers(&tid), vec![peer1]);
 
     cleanup(&dir);
 }
@@ -616,9 +606,9 @@ fn test_filename_format() {
     let tid = store
         .store_message(&lxm, Some(&[0u8; STAMP_SIZE]), sv(42), None)
         .unwrap();
-    let entry = store.entries.get(&tid).unwrap();
-    let filename = entry
-        .filepath
+    let filename = store
+        .message_path(&tid)
+        .unwrap()
         .file_name()
         .unwrap()
         .to_str()
@@ -644,9 +634,9 @@ fn test_filename_format_no_stamp_value() {
     let lxm = make_lxm_data(&dest, b"no stamp value");
 
     let tid = store.store_message(&lxm, None, sv(0), None).unwrap();
-    let entry = store.entries.get(&tid).unwrap();
-    let filename = entry
-        .filepath
+    let filename = store
+        .message_path(&tid)
+        .unwrap()
         .file_name()
         .unwrap()
         .to_str()

@@ -18,6 +18,7 @@ lxmf-core = { version = "0.3.1", path = "lxmf-core" }
 lxmf-rs = { version = "0.3.1", path = "lxmf" }
 log = "0.4"
 rayon = "1"
+hashbrown = { version = "0.17", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
