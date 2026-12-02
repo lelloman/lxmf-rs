@@ -269,7 +269,7 @@ pub fn generate_stamp_from_ticket(ticket: &[u8], message_id: &[u8]) -> Vec<u8> {
     stamp.to_vec()
 }
 
-fn generate_random_ticket() -> Vec<u8> {
+pub(crate) fn generate_random_ticket() -> Vec<u8> {
     use rns_crypto::{OsRng, Rng};
     let mut ticket = vec![0u8; TICKET_LENGTH];
     OsRng.fill_bytes(&mut ticket);

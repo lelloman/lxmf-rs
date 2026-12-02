@@ -25,6 +25,7 @@ use crate::outbound::{
 };
 use crate::peer::{LxmPeer, OfferEntry, SyncAction, SyncPostponeReason};
 use crate::propagation::{PropagationEntry, PropagationStore};
+use crate::state_store::{LxmfStore, CULL_CHUNK, VACUUM_PAGES};
 use crate::storage::{self, StoragePaths};
 
 /// A background peering key generation result: the peer and its key, if
@@ -449,7 +450,11 @@ pub struct LxmRouter {
     /// proofs.
     pub link_rtts: HashMap<[u8; 16], f64>, // link_id -> rtt
 
-    // Caches
+    /// The SQLite state store (`state.db`), or `None` when it could not be
+    /// opened and the legacy file-based caches below are used instead.
+    pub store: Option<LxmfStore>,
+
+    // Legacy file-based caches, used only without a store.
     pub locally_delivered_transient_ids: HashMap<[u8; 32], f64>,
     pub locally_processed_transient_ids: HashMap<[u8; 32], f64>,
     pub outbound_stamp_costs: HashMap<[u8; 16], (f64, StampCost)>,
@@ -559,14 +564,32 @@ impl LxmRouter {
         // Compute propagation destination hash
         let propagation_dest_hash = compute_dest_hash(APP_NAME, &["propagation"], identity.hash());
 
-        // Load persisted state
-        let locally_delivered_transient_ids = storage::load_transient_ids(&paths.local_deliveries);
-        let locally_processed_transient_ids = storage::load_transient_ids(&paths.locally_processed);
-        let outbound_stamp_costs = storage::load_stamp_costs(&paths.outbound_stamp_costs);
-        let mut tickets = storage::load_tickets(&paths.available_tickets)
-            .map(|value| crate::tickets::TicketStore::from_value(&value))
-            .unwrap_or_default();
-        tickets.clean();
+        let store = match LxmfStore::open(&paths.state_db) {
+            Ok(store) => Some(store),
+            Err(err) => {
+                log::error!(
+                    "Could not initialise the LXMF store, falling back to legacy file-based caches. The contained exception was: {}",
+                    err
+                );
+                None
+            }
+        };
+
+        // Load persisted state. With a store, the legacy files are imported
+        // into it instead, once the router is built.
+        let mut locally_delivered_transient_ids = HashMap::new();
+        let mut locally_processed_transient_ids = HashMap::new();
+        let mut outbound_stamp_costs = HashMap::new();
+        let mut tickets = crate::tickets::TicketStore::new();
+        if store.is_none() {
+            locally_delivered_transient_ids = storage::load_transient_ids(&paths.local_deliveries);
+            locally_processed_transient_ids = storage::load_transient_ids(&paths.locally_processed);
+            outbound_stamp_costs = storage::load_stamp_costs(&paths.outbound_stamp_costs);
+            tickets = storage::load_tickets(&paths.available_tickets)
+                .map(|value| crate::tickets::TicketStore::from_value(&value))
+                .unwrap_or_default();
+            tickets.clean();
+        }
         let mut propagation_store =
             PropagationStore::new(paths.messagestore.clone(), config.message_storage_limit);
         propagation_store.scan_messagestore();
@@ -587,7 +610,7 @@ impl LxmRouter {
         let (peering_key_tx, peering_key_rx) = mpsc::channel();
         let (stamp_job_tx, stamp_job_rx) = mpsc::channel();
 
-        Self {
+        let mut router = Self {
             identity,
             propagation_dest_hash,
             outbound_propagation_node: None,
@@ -606,6 +629,7 @@ impl LxmRouter {
             link_remote_identities: HashMap::new(),
             active_propagation_links: Vec::new(),
             propagation_link: None,
+            store,
             locally_delivered_transient_ids,
             locally_processed_transient_ids,
             outbound_stamp_costs,
@@ -664,7 +688,54 @@ impl LxmRouter {
             delivery_ratchets: None,
             config,
             paths,
+        };
+        if router.store.is_some() {
+            router.import_legacy_storage();
         }
+        router
+    }
+
+    /// Import the legacy cache files into the store once (each is renamed
+    /// to `<file>.imported`), then cull expired entries and vacuum
+    /// (`__import_legacy_storage`).
+    fn import_legacy_storage(&mut self) {
+        let Some(store) = &self.store else {
+            return;
+        };
+        if self.paths.local_deliveries.is_file() {
+            store.import_legacy_delivered(&self.paths.local_deliveries);
+        }
+        if self.paths.locally_processed.is_file() {
+            store.import_legacy_processed(&self.paths.locally_processed);
+        }
+        if self.paths.outbound_stamp_costs.is_file() {
+            store.import_legacy_stamp_costs(&self.paths.outbound_stamp_costs);
+        }
+        if self.paths.available_tickets.is_file() {
+            store.import_legacy_tickets(&self.paths.available_tickets);
+        }
+
+        self.clean_transient_id_caches();
+        self.clean_outbound_stamp_costs();
+        self.clean_available_tickets();
+        if let Some(store) = &self.store {
+            store.incremental_vacuum(VACUUM_PAGES);
+        }
+    }
+
+    /// Drain an expired-entry cull of the store in up to
+    /// `STORE_CULL_CHUNKS` batches, leaving any remainder to later runs
+    /// (`__cull_store`).
+    fn cull_store(cull: impl Fn(f64, usize) -> usize, cutoff: f64) -> usize {
+        let mut removed = 0;
+        for _ in 0..STORE_CULL_CHUNKS {
+            let batch = cull(cutoff, CULL_CHUNK);
+            if batch == 0 {
+                break;
+            }
+            removed += batch;
+        }
+        removed
     }
 
     /// Set the RNS node reference. Called after starting the node.
@@ -1478,8 +1549,8 @@ impl LxmRouter {
 
         // A ticket the destination gave us replaces proof-of-work.
         if msg.stamp.is_none() {
-            if let Some(ticket) = self.tickets.get_outbound_ticket(&msg.destination_hash) {
-                let stamp = crate::tickets::generate_stamp_from_ticket(ticket, &msg.message_hash);
+            if let Some(ticket) = self.get_outbound_ticket(&msg.destination_hash) {
+                let stamp = crate::tickets::generate_stamp_from_ticket(&ticket, &msg.message_hash);
                 match message::attach_stamp(&msg.packed, &stamp) {
                     Ok(packed) => {
                         msg.packed = packed;
@@ -1832,8 +1903,12 @@ impl LxmRouter {
     /// Whether a message with this transient ID was already delivered to us
     /// (`has_message`).
     pub fn has_message(&self, transient_id: &[u8; 32]) -> bool {
-        self.locally_delivered_transient_ids
-            .contains_key(transient_id)
+        match &self.store {
+            Some(store) => store.has_delivered(transient_id),
+            None => self
+                .locally_delivered_transient_ids
+                .contains_key(transient_id),
+        }
     }
 
     /// Handle a `/get` response from the outbound propagation node. Returns
@@ -1944,8 +2019,8 @@ impl LxmRouter {
     /// the download complete (`message_get_response`). Upstream fires the
     /// delivery callback from `lxmf_delivery`, before it acknowledges; ours
     /// are deferred, so this runs after them. A client that stops inside its
-    /// callback then still finds the messages on the node, and not in its
-    /// saved transient IDs.
+    /// callback then still finds the messages on the node (without the
+    /// store, also not in its saved transient IDs).
     fn acknowledge_downloaded_messages(
         &mut self,
         link_id: [u8; 16],
@@ -1968,10 +2043,12 @@ impl LxmRouter {
         self.propagation_transfer_progress = 1.0;
         self.propagation_transfer_last_duplicates = duplicates;
         self.propagation_transfer_last_result = Some(received);
-        let _ = storage::save_transient_ids(
-            &self.paths.local_deliveries,
-            &self.locally_delivered_transient_ids,
-        );
+        if self.store.is_none() {
+            let _ = storage::save_transient_ids(
+                &self.paths.local_deliveries,
+                &self.locally_delivered_transient_ids,
+            );
+        }
     }
 
     pub fn reset_propagation_transfer_progress(&mut self) {
@@ -2107,9 +2184,20 @@ impl LxmRouter {
             self.propagation_store
                 .clean_messagestore(&self.prioritised_list);
             self.save_peers();
-            self.save_stamp_costs_if_dirty();
-            self.tickets.clean();
-            self.save_tickets();
+        }
+
+        if self.processing_count.is_multiple_of(JOB_STAMPCOST_INTERVAL) {
+            if self.store.is_some() {
+                self.clean_outbound_stamp_costs();
+                self.clean_available_tickets();
+                if let Some(store) = &self.store {
+                    store.incremental_vacuum(VACUUM_PAGES);
+                }
+            } else {
+                self.save_stamp_costs_if_dirty();
+                self.tickets.clean();
+                self.save_tickets();
+            }
         }
     }
 
@@ -2149,8 +2237,15 @@ impl LxmRouter {
                     network.retain_destination(dest_hash);
                     self.identify_backchannel(idx);
                     if self.outbound[idx].include_ticket {
-                        self.tickets.record_delivery(dest_hash);
-                        self.save_tickets();
+                        match &self.store {
+                            Some(store) => {
+                                store.mark_last_ticket_delivery(&dest_hash, now_timestamp());
+                            }
+                            None => {
+                                self.tickets.record_delivery(dest_hash);
+                                self.save_tickets();
+                            }
+                        }
                     }
                     concluded.push((idx, false));
                     continue;
@@ -2832,6 +2927,21 @@ impl LxmRouter {
     }
 
     fn clean_transient_id_caches(&mut self) {
+        if let Some(store) = &self.store {
+            let cutoff = now_timestamp() - TRANSIENT_ID_EXPIRY as f64;
+            let removed_delivered =
+                Self::cull_store(|cutoff, max| store.cull_delivered(cutoff, max), cutoff);
+            let removed_processed =
+                Self::cull_store(|cutoff, max| store.cull_processed(cutoff, max), cutoff);
+            if removed_delivered + removed_processed > 0 {
+                log::debug!(
+                    "Cleaned {} delivered and {} processed transient IDs from the LXMF store",
+                    removed_delivered,
+                    removed_processed
+                );
+            }
+            return;
+        }
         let now = now_timestamp();
         // Transient IDs outlive the messages themselves so that copies
         // re-synced from other propagation nodes stay suppressed.
@@ -2953,9 +3063,11 @@ impl LxmRouter {
             return;
         }
 
-        // Check for duplicates
+        // Check for duplicates. The store claims the message once it passed
+        // the checks below instead, as upstream does.
         let now = now_timestamp();
-        if !allow_duplicate
+        if self.store.is_none()
+            && !allow_duplicate
             && self
                 .locally_delivered_transient_ids
                 .contains_key(&result.message_hash)
@@ -2968,10 +3080,7 @@ impl LxmRouter {
             if let Some((expires, ticket)) =
                 crate::tickets::ticket_from_fields(&result.fields, now_timestamp())
             {
-                log::debug!("Remembering ticket for {:02x?}", &result.source_hash[..4]);
-                self.tickets
-                    .remember_ticket(result.source_hash, expires, ticket);
-                self.save_tickets();
+                self.remember_ticket(result.source_hash, expires, ticket);
             }
         }
 
@@ -2985,9 +3094,10 @@ impl LxmRouter {
                 None => (false, None),
                 Some(stamp) => {
                     let inbound_tickets = self
-                        .tickets
                         .get_inbound_tickets(&result.source_hash)
                         .unwrap_or_default();
+                    let inbound_tickets: Vec<&[u8]> =
+                        inbound_tickets.iter().map(Vec::as_slice).collect();
                     if let Some(value) = crate::tickets::validate_stamp_with_tickets(
                         stamp,
                         &result.message_hash,
@@ -3023,8 +3133,24 @@ impl LxmRouter {
         }
 
         // Record delivery
-        self.locally_delivered_transient_ids
-            .insert(result.message_hash, now);
+        match &self.store {
+            Some(store) if allow_duplicate => {
+                store.mark_locally_delivered(&result.message_hash, now_timestamp());
+            }
+            Some(store) => {
+                if !store.conditionally_claim_delivered(&result.message_hash, now_timestamp()) {
+                    log::debug!(
+                        "Ignored already received message from {:02x?}",
+                        &result.source_hash[..4]
+                    );
+                    return;
+                }
+            }
+            None => {
+                self.locally_delivered_transient_ids
+                    .insert(result.message_hash, now);
+            }
+        }
 
         let unverified_reason = match result.signature_valid {
             Some(true) => None,
@@ -3067,7 +3193,8 @@ impl LxmRouter {
     }
 
     /// Update the outbound stamp cost for a destination from its latest
-    /// announce; `None` clears it. Costs are persisted periodically and on
+    /// announce; `None` clears it. The store writes it at once (a `None`
+    /// cost as `NULL`); the legacy cache is persisted periodically and on
     /// exit rather than on every announce (upstream d845503).
     pub fn update_stamp_cost(&mut self, dest_hash: [u8; 16], cost: Option<StampCost>) {
         log::trace!(
@@ -3075,6 +3202,10 @@ impl LxmRouter {
             &dest_hash[..4],
             cost.map(StampCost::as_f64)
         );
+        if let Some(store) = &self.store {
+            store.update_stamp_cost(&dest_hash, cost.map(StampCost::as_f64));
+            return;
+        }
         let changed = match cost {
             Some(cost) => {
                 let previous = self
@@ -3089,8 +3220,15 @@ impl LxmRouter {
         }
     }
 
-    /// Get the known stamp cost for a destination.
+    /// Get the known stamp cost for a destination
+    /// (`get_outbound_stamp_cost`). With the store, this also records the
+    /// cost as used.
     pub fn get_stamp_cost(&self, dest_hash: &[u8; 16]) -> Option<StampCost> {
+        if let Some(store) = &self.store {
+            return store
+                .get_outbound_stamp_cost(dest_hash)
+                .map(StampCost::from_f64);
+        }
         let now = now_timestamp();
         self.outbound_stamp_costs
             .get(dest_hash)
@@ -3098,8 +3236,12 @@ impl LxmRouter {
             .map(|(_, cost)| *cost)
     }
 
-    /// Persist tickets (`save_available_tickets`).
+    /// Persist tickets (`save_available_tickets`). Does nothing with the
+    /// store, which persists them as they change.
     pub fn save_tickets(&self) {
+        if self.store.is_some() {
+            return;
+        }
         if let Err(err) =
             storage::save_tickets(&self.paths.available_tickets, &self.tickets.to_value())
         {
@@ -3114,16 +3256,142 @@ impl LxmRouter {
     /// Put it in the message with [`crate::tickets::ticket_field`] before
     /// packing, and set [`OutboundMessage::include_ticket`].
     pub fn generate_ticket(&mut self, destination_hash: [u8; 16]) -> Option<(f64, Vec<u8>)> {
-        let ticket = self.tickets.generate_ticket(destination_hash);
-        if ticket.is_some() {
-            self.save_tickets();
+        let Some(store) = &self.store else {
+            let ticket = self.tickets.generate_ticket(destination_hash);
+            if ticket.is_some() {
+                self.save_tickets();
+            }
+            return ticket;
+        };
+        let now = now_timestamp();
+        if let Some(last_delivery) = store.get_last_ticket_delivery(&destination_hash) {
+            let elapsed = now - last_delivery;
+            if elapsed < TICKET_INTERVAL as f64 {
+                log::debug!(
+                    "A ticket for {:02x?} was already delivered {:.0}s ago, not including another ticket yet",
+                    &destination_hash[..4],
+                    elapsed
+                );
+                return None;
+            }
         }
-        ticket
+
+        if let Some(reusable) =
+            store.get_reusable_inbound_ticket(&destination_hash, TICKET_RENEW as f64)
+        {
+            log::debug!(
+                "Found generated ticket for {:02x?} with {:.0}s of validity left, re-using this one",
+                &destination_hash[..4],
+                reusable.0 - now
+            );
+            return Some(reusable);
+        }
+
+        log::debug!(
+            "No generated tickets for {:02x?} with enough validity found, generating a new one",
+            &destination_hash[..4]
+        );
+        let expires = now + TICKET_EXPIRY as f64;
+        let ticket = crate::tickets::generate_random_ticket();
+        store.store_inbound_ticket(&destination_hash, &ticket, expires);
+        Some((expires, ticket))
+    }
+
+    /// Remember a ticket the destination gave us for messages to it
+    /// (`remember_ticket`).
+    pub fn remember_ticket(&mut self, destination_hash: [u8; 16], expires: f64, ticket: Vec<u8>) {
+        log::debug!(
+            "Remembering ticket for {:02x?}, expires in {:.0}s",
+            &destination_hash[..4],
+            expires - now_timestamp()
+        );
+        match &self.store {
+            Some(store) => {
+                store.remember_ticket(&destination_hash, expires, &ticket);
+            }
+            None => {
+                self.tickets
+                    .remember_ticket(destination_hash, expires, ticket);
+                self.save_tickets();
+            }
+        }
+    }
+
+    /// The unexpired ticket the destination gave us (`get_outbound_ticket`).
+    pub fn get_outbound_ticket(&self, destination_hash: &[u8; 16]) -> Option<Vec<u8>> {
+        match &self.store {
+            Some(store) => store.get_outbound_ticket(destination_hash),
+            None => self
+                .tickets
+                .get_outbound_ticket(destination_hash)
+                .map(<[u8]>::to_vec),
+        }
+    }
+
+    /// When the ticket the destination gave us expires
+    /// (`get_outbound_ticket_expiry`).
+    pub fn get_outbound_ticket_expiry(&self, destination_hash: &[u8; 16]) -> Option<f64> {
+        match &self.store {
+            Some(store) => store.get_outbound_ticket_expiry(destination_hash),
+            None => self.tickets.get_outbound_ticket_expiry(destination_hash),
+        }
+    }
+
+    /// The unexpired tickets we issued to the destination, or `None`
+    /// (`get_inbound_tickets`).
+    pub fn get_inbound_tickets(&self, destination_hash: &[u8; 16]) -> Option<Vec<Vec<u8>>> {
+        match &self.store {
+            Some(store) => store.get_inbound_tickets(destination_hash),
+            None => self
+                .tickets
+                .get_inbound_tickets(destination_hash)
+                .map(|tickets| tickets.into_iter().map(<[u8]>::to_vec).collect()),
+        }
+    }
+
+    /// Remove stamp costs not updated within `STAMP_COST_EXPIRY` from the
+    /// store (`clean_outbound_stamp_costs`). Without the store, expired
+    /// costs are dropped when they are saved.
+    pub fn clean_outbound_stamp_costs(&mut self) {
+        let Some(store) = &self.store else {
+            return;
+        };
+        let cutoff = now_timestamp() - STAMP_COST_EXPIRY as f64;
+        let removed = Self::cull_store(|cutoff, max| store.cull_stamp_costs(cutoff, max), cutoff);
+        if removed > 0 {
+            log::debug!(
+                "Cleaned {} outbound stamp cost entries from the LXMF store",
+                removed
+            );
+        }
+    }
+
+    /// Remove expired tickets: ours from others at expiry, and the ones we
+    /// issued `TICKET_GRACE` after it (`clean_available_tickets`).
+    pub fn clean_available_tickets(&mut self) {
+        let Some(store) = &self.store else {
+            self.tickets.clean();
+            return;
+        };
+        let now = now_timestamp();
+        let removed_outbound =
+            Self::cull_store(|cutoff, max| store.cull_tickets_outbound(cutoff, max), now);
+        let removed_inbound = Self::cull_store(
+            |cutoff, max| store.cull_tickets_inbound(cutoff, max),
+            now - TICKET_GRACE as f64,
+        );
+        if removed_outbound + removed_inbound > 0 {
+            log::debug!(
+                "Cleaned {} outbound and {} inbound tickets from the LXMF store",
+                removed_outbound,
+                removed_inbound
+            );
+        }
     }
 
     /// Persist outbound stamp costs if they changed since the last save.
     pub fn save_stamp_costs_if_dirty(&mut self) {
-        if !self.stamp_costs_dirty {
+        if self.store.is_some() || !self.stamp_costs_dirty {
             return;
         }
         let now = now_timestamp();
@@ -3458,16 +3726,26 @@ impl LxmRouter {
             return None;
         }
         let transient_id = rns_crypto::sha256::sha256(lxmf_data);
-        let seen = self.propagation_store.entries.contains_key(&transient_id)
-            || self
-                .locally_processed_transient_ids
-                .contains_key(&transient_id);
-        if seen && !allow_duplicate {
-            return None;
-        }
         let now = now_timestamp();
-        self.locally_processed_transient_ids
-            .insert(transient_id, now);
+        if let Some(store) = &self.store {
+            if allow_duplicate {
+                store.unconditionally_mark_processed(&transient_id, now);
+            } else if self.propagation_store.entries.contains_key(&transient_id)
+                || !store.conditionally_claim_processed(&transient_id, now)
+            {
+                return None;
+            }
+        } else {
+            let seen = self.propagation_store.entries.contains_key(&transient_id)
+                || self
+                    .locally_processed_transient_ids
+                    .contains_key(&transient_id);
+            if seen && !allow_duplicate {
+                return None;
+            }
+            self.locally_processed_transient_ids
+                .insert(transient_id, now);
+        }
 
         let mut destination_hash = [0u8; DESTINATION_LENGTH];
         destination_hash.copy_from_slice(&lxmf_data[..DESTINATION_LENGTH]);
@@ -3493,8 +3771,15 @@ impl LxmRouter {
                             allow_duplicate,
                         },
                     );
-                    self.locally_delivered_transient_ids
-                        .insert(transient_id, now_timestamp());
+                    match &self.store {
+                        Some(store) => {
+                            store.mark_locally_delivered(&transient_id, now_timestamp());
+                        }
+                        None => {
+                            self.locally_delivered_transient_ids
+                                .insert(transient_id, now_timestamp());
+                        }
+                    }
                 }
                 None => log::debug!("Could not decrypt propagated message for local delivery"),
             }
@@ -4104,22 +4389,29 @@ impl LxmRouter {
             }
         }
 
-        // Save state
-        let _ = storage::save_transient_ids(
-            &self.paths.local_deliveries,
-            &self.locally_delivered_transient_ids,
-        );
-        let _ = storage::save_transient_ids(
-            &self.paths.locally_processed,
-            &self.locally_processed_transient_ids,
-        );
-        self.stamp_costs_dirty = true;
-        self.save_stamp_costs_if_dirty();
+        // Save state; with the store it is already persisted.
+        if self.store.is_none() {
+            let _ = storage::save_transient_ids(
+                &self.paths.local_deliveries,
+                &self.locally_delivered_transient_ids,
+            );
+            let _ = storage::save_transient_ids(
+                &self.paths.locally_processed,
+                &self.locally_processed_transient_ids,
+            );
+            self.stamp_costs_dirty = true;
+            self.save_stamp_costs_if_dirty();
+        }
 
         // Save peers
         self.save_peers();
         if self.propagation_node {
             self.save_node_stats();
+        }
+
+        if let Some(store) = &self.store {
+            log::debug!("Closing store...");
+            store.close();
         }
 
         // Drop node reference so the daemon can reclaim ownership for full shutdown.
@@ -5245,6 +5537,8 @@ mod tests {
         const IDS_PER_WRITER: usize = 80;
 
         let dir = test_storage_dir("transient_cache_serialization");
+        // The legacy caches: a directory where `state.db` would be.
+        fs::create_dir_all(dir.join("lxmf").join("state.db")).unwrap();
         let identity = Identity::new(&mut rns_crypto::OsRng);
         let mut router = LxmRouter::new(
             identity,

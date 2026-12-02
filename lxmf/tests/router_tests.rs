@@ -49,6 +49,22 @@ fn test_router(name: &str) -> (LxmRouter, PathBuf) {
     (LxmRouter::new(identity, config), dir)
 }
 
+/// A router whose `state.db` cannot be opened (a directory is in its
+/// place), so it falls back to the legacy file-based caches as upstream
+/// does.
+fn legacy_test_router(name: &str) -> (LxmRouter, PathBuf) {
+    let dir = temp_dir(name);
+    fs::create_dir_all(dir.join("lxmf").join("state.db")).unwrap();
+    let identity = Identity::new(&mut rns_crypto::OsRng);
+    let config = RouterConfig {
+        storagepath: dir.clone(),
+        ..RouterConfig::default()
+    };
+    let router = LxmRouter::new(identity, config);
+    assert!(router.store.is_none());
+    (router, dir)
+}
+
 #[derive(Default)]
 struct FakePeerSyncTransport {
     offers: Mutex<Vec<([u8; 16], Vec<u8>)>>,
@@ -323,7 +339,7 @@ fn blackholed_source_is_dropped_before_delivery_callback() {
     );
 
     assert!(!delivered.load(Ordering::SeqCst));
-    assert!(router.locally_delivered_transient_ids.is_empty());
+    assert!(!router.has_message(&packed.message_hash));
     let _ = fs::remove_dir_all(dir);
 }
 
@@ -1176,7 +1192,7 @@ fn propagation_resource_progress_records_total_response_size() {
 
 #[test]
 fn stamp_cost_update_replaces_cache_and_persists_all_destinations() {
-    let (mut router, dir) = test_router("stamp_cost_update");
+    let (mut router, dir) = legacy_test_router("stamp_cost_update");
     let first = [0xA1; 16];
     let second = [0xA2; 16];
 
@@ -1201,7 +1217,7 @@ fn stamp_cost_update_replaces_cache_and_persists_all_destinations() {
 
 #[test]
 fn expired_stamp_cost_is_not_returned_but_remains_persistable() {
-    let (mut router, dir) = test_router("expired_stamp_cost");
+    let (mut router, dir) = legacy_test_router("expired_stamp_cost");
     let destination = [0xB1; 16];
     router.outbound_stamp_costs.insert(
         destination,

@@ -470,6 +470,10 @@ pub const JOB_STAMPS_INTERVAL: u32 = 1;
 pub const JOB_LINKS_INTERVAL: u32 = 1;
 pub const JOB_TRANSIENT_INTERVAL: u32 = 60;
 pub const JOB_STORE_INTERVAL: u32 = 120;
+pub const JOB_STAMPCOST_INTERVAL: u32 = 120;
+/// Batches of an expired-entry cull of the state store per maintenance
+/// run (`LXMRouter.STORE_CULL_CHUNKS`).
+pub const STORE_CULL_CHUNKS: usize = 16;
 pub const JOB_PEERSYNC_INTERVAL: u32 = 6;
 pub const JOB_PEERINGEST_INTERVAL: u32 = 6;
 pub const JOB_ROTATE_INTERVAL: u32 = 56 * JOB_PEERINGEST_INTERVAL;
