@@ -99,9 +99,10 @@ fractional stamp costs and the transitional announce formats, propagation
 node version metadata, delivery/propagation link costs, announce type
 filtering, the configurable PN stamp throttle, the corrected encrypted packet
 MDU, and the medium-aware outbound retry, path-request and slow-path handling.
-The SQLite storage backend (`c7a902f`) is a Python-local persistence choice
-and was closed without porting. Per-commit dispositions are in
-`docs/upstream-lxmf-backlog.md`.
+The SQLite storage backend (`c7a902f`) is ported (`1f4c272`, `4ce3259`): the
+router keeps its transient IDs, stamp costs and tickets in a `state.db` that
+upstream Python reads and writes too, importing the legacy files once.
+Per-commit dispositions are in `docs/upstream-lxmf-backlog.md`.
 
 The upstream range
 `101fd447815b4f4f699f8bb700e0df613f71efce..7dfc8353541f46e1c5aceab4849136dc28bb7855`
@@ -111,12 +112,17 @@ are accepted (`fbcb642`, transitional upstream), `register_delivery_identity`
 takes the delivery announce stamp target value (`442dda3`), and the
 transitional fractional PN cost fallback is marked as such (`7dfc835`).
 
-Interop with this baseline is checked two ways:
+Interop with this baseline is checked three ways:
 
 - `tests/generate_lxmf13_vectors.py` calls the upstream Python code to produce
   `tests/fixtures/lxmf13_vectors.json` (announce builders and parsers, stamp
   valuation and generation, packet limits), consumed by
   `lxmf-core/tests/lxmf13_interop.rs`.
+- `tests/generate_state_db.py` writes a `state.db` and legacy cache files
+  with upstream's `LXMFStore`, in `tests/fixtures/state_db`, which
+  `lxmf/tests/state_db_interop.rs` reads and imports from Rust. With
+  `LXMF_SRC` and `RNS_SRC` set, that test also has upstream Python read a
+  `state.db` written by the Rust store.
 - `tests/interop/run_live.sh` runs upstream Python LXMF against the Rust
   `interop_peer` example over a real RNS TCP link: announces both ways,
   stamped opportunistic and direct (packet and resource) delivery with
