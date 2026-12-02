@@ -15,7 +15,7 @@
 //! already claimed, a lookup that fails finds nothing), and every operation
 //! after [`LxmfStore::close`] does nothing.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -1039,24 +1039,25 @@ fn python_dicts(value: Value) -> Result<Value, String> {
         )),
         Value::Map(entries) => {
             let mut dict: Vec<(Value, Value)> = Vec::with_capacity(entries.len());
+            // Keys by `py_hash` bucket, so finding an equal key does not scan
+            // the whole dict: a legacy cache holds hundreds of thousands.
+            let mut buckets: HashMap<u64, Vec<usize>> = HashMap::with_capacity(entries.len());
             for (key, value) in entries {
                 let key = python_dicts(key)?;
                 let value = python_dicts(value)?;
-                match &key {
-                    Value::Array(_) => {
-                        if !py_hashable(&key) {
-                            return Err("encountered unhashable key".into());
-                        }
-                        match dict.iter_mut().find(|(known, _)| py_eq(known, &key)) {
-                            Some(entry) => entry.1 = value,
-                            None => dict.push((key, value)),
-                        }
-                    }
-                    Value::Map(_) => return Err("encountered unhashable key".into()),
-                    _ => {
-                        if dict.iter().any(|(known, _)| py_eq(known, &key)) {
-                            return Err("encountered duplicate key".into());
-                        }
+                if matches!(key, Value::Map(_)) || !py_hashable(&key) {
+                    return Err("encountered unhashable key".into());
+                }
+                let bucket = buckets.entry(py_hash(&key)).or_default();
+                let known = bucket
+                    .iter()
+                    .copied()
+                    .find(|position| py_eq(&dict[*position].0, &key));
+                match (&key, known) {
+                    (Value::Array(_), Some(position)) => dict[position].1 = value,
+                    (_, Some(_)) => return Err("encountered duplicate key".into()),
+                    (_, None) => {
+                        bucket.push(dict.len());
                         dict.push((key, value));
                     }
                 }
@@ -1073,6 +1074,32 @@ fn py_hashable(value: &Value) -> bool {
         Value::Array(items) => items.iter().all(py_hashable),
         _ => true,
     }
+}
+
+/// A hash consistent with `py_eq`: keys it calls equal hash alike. Numbers
+/// equal to an integer hash as that integer (`1`, `1.0` and `True`); arrays
+/// share one bucket.
+fn py_hash(value: &Value) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    let integer = |float: f64| {
+        (float.is_finite() && float.fract() == 0.0 && float.abs() < 2f64.powi(100))
+            .then_some(float as i128)
+    };
+    match value {
+        Value::Bool(value) => (0u8, i128::from(*value)).hash(&mut hasher),
+        Value::UInt(value) => (0u8, i128::from(*value)).hash(&mut hasher),
+        Value::Int(value) => (0u8, i128::from(*value)).hash(&mut hasher),
+        Value::Float(value) => match integer(*value) {
+            Some(integer) => (0u8, integer).hash(&mut hasher),
+            None => (1u8, value.to_bits()).hash(&mut hasher),
+        },
+        Value::Bin(bytes) => (2u8, bytes).hash(&mut hasher),
+        Value::Str(text) => (3u8, text).hash(&mut hasher),
+        Value::Nil => 4u8.hash(&mut hasher),
+        _ => 5u8.hash(&mut hasher),
+    }
+    hasher.finish()
 }
 
 /// Python `==` between unpacked values (`1 == 1.0 == True`).
@@ -1159,6 +1186,66 @@ mod tests {
             )
             .unwrap()
         })
+    }
+
+    /// A node's real caches hold hundreds of thousands of IDs: the import
+    /// must be linear. (Checking each key against all the earlier ones took
+    /// over five minutes for 412 000 IDs, and the node never started.)
+    #[test]
+    fn imports_a_large_legacy_cache_quickly() {
+        let (store, dir) = open("large_import");
+        let ids: HashMap<[u8; 32], f64> = (0..300_000u64)
+            .map(|n| {
+                let mut id = [0u8; 32];
+                id[..8].copy_from_slice(&n.to_le_bytes());
+                id[24..].copy_from_slice(&n.wrapping_mul(0x9e37_79b9_7f4a_7c15).to_le_bytes());
+                (id, 1_795_000_000.0 + n as f64)
+            })
+            .collect();
+        let path = dir.join("locally_processed");
+        crate::storage::save_transient_ids(&path, &ids).unwrap();
+
+        let started = Instant::now();
+        assert_eq!(store.import_legacy_processed(&path), 300_000);
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(60),
+            "import took {:?}",
+            started.elapsed()
+        );
+        assert_eq!(count(&store, "processed_transient_ids"), 300_000);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn python_equal_keys_are_duplicates_and_others_are_not() {
+        let dict = |keys: Vec<Value>| {
+            python_dicts(Value::Map(
+                keys.into_iter().map(|key| (key, Value::Nil)).collect(),
+            ))
+        };
+        for (a, b) in [
+            (Value::UInt(1), Value::Float(1.0)),
+            (Value::Bool(true), Value::Int(1)),
+            (Value::Int(0), Value::Float(-0.0)),
+            (Value::Bin(vec![1, 2]), Value::Bin(vec![1, 2])),
+        ] {
+            assert!(dict(vec![a, b]).is_err());
+        }
+        for (a, b) in [
+            (Value::UInt(1), Value::Float(1.5)),
+            (Value::Bin(b"a".to_vec()), Value::Str("a".into())),
+            (Value::Float(f64::NAN), Value::Float(f64::NAN)),
+        ] {
+            assert!(dict(vec![a, b]).is_ok());
+        }
+        // A repeated tuple key keeps the last value, as a Python dict does.
+        let tuple = || Value::Array(vec![Value::UInt(1)]);
+        let merged = python_dicts(Value::Map(vec![
+            (tuple(), Value::UInt(1)),
+            (Value::Array(vec![Value::Float(1.0)]), Value::UInt(2)),
+        ]))
+        .unwrap();
+        assert_eq!(merged, Value::Map(vec![(tuple(), Value::UInt(2))]));
     }
 
     #[test]
