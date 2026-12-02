@@ -1,0 +1,694 @@
+{
+ "after_imports": {
+  "delivered_transient_ids": [
+   [
+    {
+     "blob": "0101010101010101010101010101010101010101010101010101010101010101"
+    },
+    {
+     "real": "1700000000.5"
+    }
+   ],
+   [
+    {
+     "blob": "0202020202020202020202020202020202020202020202020202020202020202"
+    },
+    {
+     "real": "1700000001.75"
+    }
+   ],
+   [
+    {
+     "blob": "3131313131313131313131313131313131313131313131313131313131313131"
+    },
+    {
+     "real": "1700000010.5"
+    }
+   ],
+   [
+    {
+     "blob": "3232323232323232323232323232323232323232323232323232323232323232"
+    },
+    {
+     "real": "1700000011.0"
+    }
+   ]
+  ],
+  "processed_transient_ids": [
+   [
+    {
+     "blob": "0303030303030303030303030303030303030303030303030303030303030303"
+    },
+    {
+     "real": "1700000002.0"
+    }
+   ],
+   [
+    {
+     "blob": "0404040404040404040404040404040404040404040404040404040404040404"
+    },
+    {
+     "real": "1700000003.0"
+    }
+   ],
+   [
+    {
+     "blob": "4141414141414141414141414141414141414141414141414141414141414141"
+    },
+    {
+     "real": "1700000020.0"
+    }
+   ],
+   [
+    {
+     "blob": "7171717171717171717171717171717171717171717171717171717171717171"
+    },
+    {
+     "real": "1700000050.0"
+    }
+   ]
+  ],
+  "stamp_costs": [
+   [
+    {
+     "blob": "10101010101010101010101010101010"
+    },
+    {
+     "real": "1796198082.293393"
+    },
+    "set",
+    {
+     "real": "12.5"
+    }
+   ],
+   [
+    {
+     "blob": "11111111111111111111111111111111"
+    },
+    {
+     "real": "1796198082.2934358"
+    },
+    null,
+    null
+   ],
+   [
+    {
+     "blob": "12121212121212121212121212121212"
+    },
+    {
+     "real": "1796198082.2934654"
+    },
+    null,
+    {
+     "real": "8.0"
+    }
+   ],
+   [
+    {
+     "blob": "51515151515151515151515151515151"
+    },
+    {
+     "real": "1700000030.0"
+    },
+    null,
+    {
+     "real": "9.75"
+    }
+   ],
+   [
+    {
+     "blob": "52525252525252525252525252525252"
+    },
+    {
+     "real": "1700000031.0"
+    },
+    null,
+    {
+     "real": "7.0"
+    }
+   ],
+   [
+    {
+     "blob": "53535353535353535353535353535353"
+    },
+    {
+     "real": "1700000032.0"
+    },
+    null,
+    null
+   ],
+   [
+    {
+     "blob": "58585858585858585858585858585858"
+    },
+    {
+     "real": "1700000036.0"
+    },
+    null,
+    {
+     "real": "4.0"
+    }
+   ]
+  ],
+  "ticket_deliveries": [
+   [
+    {
+     "blob": "22222222222222222222222222222222"
+    },
+    {
+     "real": "1700000004.0"
+    }
+   ],
+   [
+    {
+     "blob": "67676767676767676767676767676767"
+    },
+    {
+     "real": "1700000040.0"
+    }
+   ]
+  ],
+  "tickets_inbound": [
+   [
+    {
+     "blob": "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0"
+    },
+    {
+     "blob": "22222222222222222222222222222222"
+    },
+    {
+     "real": "4000000000.0"
+    }
+   ],
+   [
+    {
+     "blob": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1"
+    },
+    {
+     "blob": "22222222222222222222222222222222"
+    },
+    {
+     "real": "3900000000.0"
+    }
+   ],
+   [
+    {
+     "blob": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+    },
+    {
+     "blob": "23232323232323232323232323232323"
+    },
+    {
+     "real": "1000000000.0"
+    }
+   ],
+   [
+    {
+     "blob": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
+    },
+    {
+     "blob": "65656565656565656565656565656565"
+    },
+    {
+     "real": "4000000000.0"
+    }
+   ],
+   [
+    {
+     "blob": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2"
+    },
+    {
+     "blob": "65656565656565656565656565656565"
+    },
+    {
+     "real": "4000000000.0"
+    }
+   ]
+  ],
+  "tickets_outbound": [
+   [
+    {
+     "blob": "20202020202020202020202020202020"
+    },
+    {
+     "real": "4000000000.0"
+    },
+    {
+     "blob": "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0"
+    }
+   ],
+   [
+    {
+     "blob": "21212121212121212121212121212121"
+    },
+    {
+     "real": "1000000000.0"
+    },
+    {
+     "blob": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+    }
+   ],
+   [
+    {
+     "blob": "61616161616161616161616161616161"
+    },
+    {
+     "real": "4000000000.0"
+    },
+    {
+     "blob": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"
+    }
+   ]
+  ]
+ },
+ "api": {
+  "claim_delivered": {
+   "0101010101010101010101010101010101010101010101010101010101010101": false,
+   "0202020202020202020202020202020202020202020202020202020202020202": false,
+   "0303030303030303030303030303030303030303030303030303030303030303": true,
+   "0404040404040404040404040404040404040404040404040404040404040404": true,
+   "0505050505050505050505050505050505050505050505050505050505050505": true
+  },
+  "claim_processed": {
+   "0101010101010101010101010101010101010101010101010101010101010101": true,
+   "0202020202020202020202020202020202020202020202020202020202020202": true,
+   "0303030303030303030303030303030303030303030303030303030303030303": false,
+   "0404040404040404040404040404040404040404040404040404040404040404": false,
+   "0505050505050505050505050505050505050505050505050505050505050505": true
+  },
+  "destinations": {
+   "10101010101010101010101010101010": {
+    "inbound_tickets": null,
+    "last_ticket_delivery": null,
+    "outbound_ticket": null,
+    "outbound_ticket_expiry": null,
+    "reusable_inbound_ticket": null,
+    "stamp_cost": {
+     "real": "12.5"
+    }
+   },
+   "11111111111111111111111111111111": {
+    "inbound_tickets": null,
+    "last_ticket_delivery": null,
+    "outbound_ticket": null,
+    "outbound_ticket_expiry": null,
+    "reusable_inbound_ticket": null,
+    "stamp_cost": null
+   },
+   "12121212121212121212121212121212": {
+    "inbound_tickets": null,
+    "last_ticket_delivery": null,
+    "outbound_ticket": null,
+    "outbound_ticket_expiry": null,
+    "reusable_inbound_ticket": null,
+    "stamp_cost": {
+     "real": "8.0"
+    }
+   },
+   "13131313131313131313131313131313": {
+    "inbound_tickets": null,
+    "last_ticket_delivery": null,
+    "outbound_ticket": null,
+    "outbound_ticket_expiry": null,
+    "reusable_inbound_ticket": null,
+    "stamp_cost": null
+   },
+   "20202020202020202020202020202020": {
+    "inbound_tickets": null,
+    "last_ticket_delivery": null,
+    "outbound_ticket": {
+     "blob": "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0"
+    },
+    "outbound_ticket_expiry": {
+     "real": "4000000000.0"
+    },
+    "reusable_inbound_ticket": null,
+    "stamp_cost": null
+   },
+   "21212121212121212121212121212121": {
+    "inbound_tickets": null,
+    "last_ticket_delivery": null,
+    "outbound_ticket": null,
+    "outbound_ticket_expiry": null,
+    "reusable_inbound_ticket": null,
+    "stamp_cost": null
+   },
+   "22222222222222222222222222222222": {
+    "inbound_tickets": [
+     "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0",
+     "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1"
+    ],
+    "last_ticket_delivery": {
+     "real": "1700000004.0"
+    },
+    "outbound_ticket": null,
+    "outbound_ticket_expiry": null,
+    "reusable_inbound_ticket": [
+     {
+      "real": "4000000000.0"
+     },
+     {
+      "blob": "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0"
+     }
+    ],
+    "stamp_cost": null
+   },
+   "23232323232323232323232323232323": {
+    "inbound_tickets": null,
+    "last_ticket_delivery": null,
+    "outbound_ticket": null,
+    "outbound_ticket_expiry": null,
+    "reusable_inbound_ticket": null,
+    "stamp_cost": null
+   },
+   "24242424242424242424242424242424": {
+    "inbound_tickets": null,
+    "last_ticket_delivery": null,
+    "outbound_ticket": null,
+    "outbound_ticket_expiry": null,
+    "reusable_inbound_ticket": null,
+    "stamp_cost": null
+   }
+  },
+  "known_delivered": [
+   "0101010101010101010101010101010101010101010101010101010101010101",
+   "0202020202020202020202020202020202020202020202020202020202020202"
+  ],
+  "transient_ids": {
+   "0101010101010101010101010101010101010101010101010101010101010101": {
+    "has_delivered": true
+   },
+   "0202020202020202020202020202020202020202020202020202020202020202": {
+    "has_delivered": true
+   },
+   "0303030303030303030303030303030303030303030303030303030303030303": {
+    "has_delivered": false
+   },
+   "0404040404040404040404040404040404040404040404040404040404040404": {
+    "has_delivered": false
+   },
+   "0505050505050505050505050505050505050505050505050505050505050505": {
+    "has_delivered": false
+   }
+  }
+ },
+ "imports": [
+  {
+   "file": "local_deliveries",
+   "imported": 3,
+   "method": "import_legacy_delivered",
+   "renamed": true
+  },
+  {
+   "file": "locally_processed",
+   "imported": 1,
+   "method": "import_legacy_processed",
+   "renamed": true
+  },
+  {
+   "file": "outbound_stamp_costs",
+   "imported": 5,
+   "method": "import_legacy_stamp_costs",
+   "renamed": true
+  },
+  {
+   "file": "available_tickets",
+   "imported": 4,
+   "method": "import_legacy_tickets",
+   "renamed": true
+  },
+  {
+   "file": "not_a_dict",
+   "imported": -1,
+   "method": "import_legacy_delivered",
+   "renamed": false
+  },
+  {
+   "file": "garbage",
+   "imported": -1,
+   "method": "import_legacy_delivered",
+   "renamed": false
+  },
+  {
+   "file": "trailing",
+   "imported": 1,
+   "method": "import_legacy_processed",
+   "renamed": true
+  },
+  {
+   "file": "huge_cost",
+   "imported": -1,
+   "method": "import_legacy_stamp_costs",
+   "renamed": false
+  }
+ ],
+ "raw": {
+  "pragmas": {
+   "auto_vacuum": 2,
+   "journal_mode": "wal",
+   "page_size": 4096,
+   "user_version": 1
+  },
+  "schema": [
+   [
+    "table",
+    "delivered_transient_ids",
+    "delivered_transient_ids",
+    "CREATE TABLE delivered_transient_ids (\n                transient_id BLOB PRIMARY KEY,\n                received     REAL NOT NULL)"
+   ],
+   [
+    "index",
+    "idx_delivered_received",
+    "delivered_transient_ids",
+    "CREATE INDEX idx_delivered_received ON delivered_transient_ids (received)"
+   ],
+   [
+    "index",
+    "idx_processed_received",
+    "processed_transient_ids",
+    "CREATE INDEX idx_processed_received ON processed_transient_ids (received)"
+   ],
+   [
+    "index",
+    "idx_stampcost_updated",
+    "stamp_costs",
+    "CREATE INDEX idx_stampcost_updated ON stamp_costs (updated)"
+   ],
+   [
+    "index",
+    "idx_tickets_in_dest",
+    "tickets_inbound",
+    "CREATE INDEX idx_tickets_in_dest ON tickets_inbound (destination_hash)"
+   ],
+   [
+    "table",
+    "processed_transient_ids",
+    "processed_transient_ids",
+    "CREATE TABLE processed_transient_ids (\n                transient_id BLOB PRIMARY KEY,\n                received     REAL NOT NULL)"
+   ],
+   [
+    "index",
+    "sqlite_autoindex_delivered_transient_ids_1",
+    "delivered_transient_ids",
+    null
+   ],
+   [
+    "index",
+    "sqlite_autoindex_processed_transient_ids_1",
+    "processed_transient_ids",
+    null
+   ],
+   [
+    "index",
+    "sqlite_autoindex_stamp_costs_1",
+    "stamp_costs",
+    null
+   ],
+   [
+    "index",
+    "sqlite_autoindex_ticket_deliveries_1",
+    "ticket_deliveries",
+    null
+   ],
+   [
+    "index",
+    "sqlite_autoindex_tickets_inbound_1",
+    "tickets_inbound",
+    null
+   ],
+   [
+    "index",
+    "sqlite_autoindex_tickets_outbound_1",
+    "tickets_outbound",
+    null
+   ],
+   [
+    "table",
+    "stamp_costs",
+    "stamp_costs",
+    "CREATE TABLE stamp_costs (\n                destination_hash BLOB PRIMARY KEY,\n                updated          REAL NOT NULL,\n                used             REAL,\n                cost             REAL)"
+   ],
+   [
+    "table",
+    "ticket_deliveries",
+    "ticket_deliveries",
+    "CREATE TABLE ticket_deliveries (\n                destination_hash BLOB PRIMARY KEY,\n                timestamp        REAL NOT NULL)"
+   ],
+   [
+    "table",
+    "tickets_inbound",
+    "tickets_inbound",
+    "CREATE TABLE tickets_inbound (\n                ticket           BLOB PRIMARY KEY,\n                destination_hash BLOB NOT NULL,\n                expires          REAL NOT NULL)"
+   ],
+   [
+    "table",
+    "tickets_outbound",
+    "tickets_outbound",
+    "CREATE TABLE tickets_outbound (\n                destination_hash BLOB PRIMARY KEY,\n                expires          REAL NOT NULL,\n                ticket           BLOB NOT NULL)"
+   ]
+  ],
+  "tables": {
+   "delivered_transient_ids": [
+    [
+     {
+      "blob": "0101010101010101010101010101010101010101010101010101010101010101"
+     },
+     {
+      "real": "1700000000.5"
+     }
+    ],
+    [
+     {
+      "blob": "0202020202020202020202020202020202020202020202020202020202020202"
+     },
+     {
+      "real": "1700000001.75"
+     }
+    ]
+   ],
+   "processed_transient_ids": [
+    [
+     {
+      "blob": "0303030303030303030303030303030303030303030303030303030303030303"
+     },
+     {
+      "real": "1700000002.0"
+     }
+    ],
+    [
+     {
+      "blob": "0404040404040404040404040404040404040404040404040404040404040404"
+     },
+     {
+      "real": "1700000003.0"
+     }
+    ]
+   ],
+   "stamp_costs": [
+    [
+     {
+      "blob": "10101010101010101010101010101010"
+     },
+     {
+      "real": "1796198082.293393"
+     },
+     "set",
+     {
+      "real": "12.5"
+     }
+    ],
+    [
+     {
+      "blob": "11111111111111111111111111111111"
+     },
+     {
+      "real": "1796198082.2934358"
+     },
+     null,
+     null
+    ],
+    [
+     {
+      "blob": "12121212121212121212121212121212"
+     },
+     {
+      "real": "1796198082.2934654"
+     },
+     null,
+     {
+      "real": "8.0"
+     }
+    ]
+   ],
+   "ticket_deliveries": [
+    [
+     {
+      "blob": "22222222222222222222222222222222"
+     },
+     {
+      "real": "1700000004.0"
+     }
+    ]
+   ],
+   "tickets_inbound": [
+    [
+     {
+      "blob": "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0"
+     },
+     {
+      "blob": "22222222222222222222222222222222"
+     },
+     {
+      "real": "4000000000.0"
+     }
+    ],
+    [
+     {
+      "blob": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1"
+     },
+     {
+      "blob": "22222222222222222222222222222222"
+     },
+     {
+      "real": "3900000000.0"
+     }
+    ],
+    [
+     {
+      "blob": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+     },
+     {
+      "blob": "23232323232323232323232323232323"
+     },
+     {
+      "real": "1000000000.0"
+     }
+    ]
+   ],
+   "tickets_outbound": [
+    [
+     {
+      "blob": "20202020202020202020202020202020"
+     },
+     {
+      "real": "4000000000.0"
+     },
+     {
+      "blob": "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0"
+     }
+    ],
+    [
+     {
+      "blob": "21212121212121212121212121212121"
+     },
+     {
+      "real": "1000000000.0"
+     },
+     {
+      "blob": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+     }
+    ]
+   ]
+  }
+ }
+}
