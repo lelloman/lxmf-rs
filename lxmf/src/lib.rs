@@ -5,5 +5,6 @@ pub mod peer;
 pub mod propagation;
 pub mod router;
 pub mod stamper;
+pub mod state_store;
 pub mod storage;
 pub mod tickets;

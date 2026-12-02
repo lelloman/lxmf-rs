@@ -21,6 +21,7 @@ rayon = "1"
 hashbrown = { version = "0.17", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+rusqlite = { version = "0.41", features = ["bundled"] }
 
 # Compile crypto crate with optimizations even in debug/test builds.
 [profile.dev.package.rns-crypto]
