@@ -4,6 +4,26 @@
 
 ### lxmf
 
+- Upstream SQLite state store (`c7a902f`). The router keeps delivered and
+  processed transient IDs, outbound stamp costs and tickets in
+  `<storagepath>/lxmf/state.db`, the file upstream Python LXMF uses, with
+  its schema, so the two can use each other's file. The `local_deliveries`,
+  `locally_processed`, `outbound_stamp_costs` and `available_tickets` files
+  are imported into it on the first start and renamed to `<file>.imported`;
+  when `state.db` cannot be opened the router logs it and uses those files
+  as before. Duplicate checks claim IDs in the store, so they hold across
+  restarts without waiting for a save, and expired entries are removed in
+  bounded batches. New `lxmf_rs::state_store::LxmfStore` with upstream's
+  method names, `LxmRouter::{get_outbound_ticket,
+  get_outbound_ticket_expiry, get_inbound_tickets, remember_ticket,
+  clean_outbound_stamp_costs, clean_available_tickets}`, and
+  `lxmf_core::constants::{STORE_CULL_CHUNKS, JOB_STAMPCOST_INTERVAL}`.
+- Breaking: `LxmRouter` has a `store` field, and with a store its
+  `locally_delivered_transient_ids`, `locally_processed_transient_ids`,
+  `outbound_stamp_costs` and `tickets` stay empty: use `has_message`,
+  `get_stamp_cost` and the ticket methods above. `StoragePaths` has a
+  `state_db` field. `lxmf-rs` depends on `rusqlite` with its bundled
+  SQLite.
 - Upstream LXMF 1.3.1 parity (`7dfc835`). Message stamps, propagation
   stamps and peering keys made against the non-expanded workblock are
   accepted, as upstream transitionally does, so stamps from senders using

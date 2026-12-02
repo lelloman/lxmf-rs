@@ -71,7 +71,7 @@ is covered by the upstream-generated vectors in
 | `2059784` | Ported: announce data is retained when a propagated message is accepted, as for delivered messages. Covered by `small_propagated_message_is_sent_as_link_packet`. |
 | `2b09146` | Already covered: display-name decoding returns `None` on unpack or UTF-8 failure. |
 | `8ded002` | Not applicable: Rust has no outbound cancel or deferred-stamp API. Revisit if one is added. |
-| `c7a902f` | Closed as a design choice: the SQLite backend is Python-local persistence with legacy-file import; it changes no wire or interop format. Its peer identity resolution retry is matched by resolving peer keys from announces or the transport on every sync pass. |
+| `c7a902f` | Ported in `1f4c272` (`lxmf_rs::state_store::LxmfStore`, upstream `LXMFStore`) and `4ce3259` (router): `<storagepath>/lxmf/state.db` with upstream's schema, indices, pragmas and `user_version` 1 replaces `local_deliveries`, `locally_processed`, `outbound_stamp_costs` and `available_tickets`, which are imported once (renamed to `<file>.imported`) before a cull and incremental vacuum; a store that cannot be opened falls back to the legacy caches. Covered by the `state_store` unit tests, `state_db_interop` (a `state.db` and legacy files written by upstream's real `LXMFStore` via `tests/generate_state_db.py`, read and imported from Rust; the Rust-written file has the same schema text and rows and, with `LXMF_SRC`/`RNS_SRC` set, is read back by upstream Python) and `state_store_router_tests` (duplicate detection, tickets, stamp costs, import, fallback and close, on the store and the legacy caches). Differences that remain are listed under "`c7a902f` differences" below. Its peer identity resolution retry is matched by resolving peer keys from announces or the transport on every sync pass. |
 | `3290c4e` | Ported: `ENCRYPTION_DESCRIPTION_AES` is "AES-256". |
 | `da1b9c0`, `6fb5a36`, `599bb67`, `e8ba024`, `01387b1`, `cc702b7` | Python version and RNS floor metadata (now `rns>=1.6.0`); dependency-parity context only. |
 | `41cdce6`, `1dc8097`, `2c69fd3` | Log level and log message cleanup. |
@@ -89,6 +89,39 @@ packets never reached the sent state. Auto-peering with a propagation node
 that syncs to us before we peered with it (`propagation_resource_concluded`)
 was also missing and is ported, using cached propagation node announces in
 place of a transport query.
+
+### `c7a902f` differences
+
+Behaviour is upstream's; these are the places where the Rust store cannot
+do exactly the same:
+
+- A propagated message delivered locally is marked delivered
+  (`mark_locally_delivered`) when `lxmf_propagation` returns, which in Rust
+  is before its delivery callback runs, since Rust defers callbacks until
+  the router lock is released; upstream marks it after the callback. The
+  message hash claim and the processed claim are made before the callback
+  in both, so a node that stops inside the callback does not deliver the
+  message again either way.
+- Legacy imports decode msgpack with `rns_core::msgpack`, which has no
+  extension types and a nesting limit; a legacy file containing those fails
+  to import (left in place, -1) where umsgpack would import its valid
+  entries. LXMF never writes such values to these files. Everything else
+  follows `umsgpack.unpackb` and Python `dict` semantics: trailing bytes are
+  ignored, duplicate (including `1 == 1.0`) or unhashable keys fail the
+  read, and repeated array keys keep the last value.
+- `PRAGMA optimize`, run on close as upstream does, creates `sqlite_stat1`
+  and `sqlite_stat4` with the bundled SQLite (3.46 and later analyze
+  tables that never were); the SQLite 3.45 Python used for the fixture
+  does not. These are SQLite's statistics tables, not the store's schema,
+  and every SQLite version opens files with them.
+- Upstream refuses SQLite builds without serialized threading; the Rust
+  store serializes access to its connection with a mutex instead.
+- Python steps `PRAGMA incremental_vacuum(N)` once per `execute`, freeing
+  one page per loop iteration; Rust runs the statement to completion. Both
+  free up to the same page budget and return the same count.
+- The legacy fallback keeps its existing Rust behaviour (duplicate check
+  before ticket handling, periodic ticket cleaning, transient ID saves on
+  cleaning and after downloads); only the store path was changed.
 
 ## Recently Reviewed And Closed
 
