@@ -3196,8 +3196,8 @@ impl LxmRouter {
     fn build_peer_sync_resource_payload(&self, wants: &[[u8; 32]]) -> Option<Vec<u8>> {
         let mut messages = Vec::new();
         for transient_id in wants {
-            let entry = self.propagation_store.entries.get(transient_id)?;
-            let data = std::fs::read(&entry.filepath).ok()?;
+            let path = self.propagation_store.message_path(transient_id)?;
+            let data = std::fs::read(path).ok()?;
             messages.push(Value::Bin(data));
         }
 

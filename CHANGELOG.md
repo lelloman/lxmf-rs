@@ -11,6 +11,21 @@
   a fourth argument, `stamp_value`, the delivery destination's announce
   stamp target (`None` keeps the default). New
   `lxmf_core::stamp::validate_message_stamp`.
+- A propagation node's message index takes about a third of the memory:
+  352 bytes per stored message, down from 1008, with 20 peers and each
+  message tracked for four of them (`examples/index_footprint.rs`). The
+  store keeps its entries in dense vectors behind an index of positions, an
+  entry keeps the end of its file name instead of the whole path and its
+  peers as positions in a peer table, and a peer's handled and unhandled
+  lists store each ID once. On a node with 402 000 messages that is about
+  140 MB instead of 400. Before, a node that came back from a few days
+  offline and took in its peers' backlog outgrew a 600 MB memory limit and
+  was killed.
+- Breaking: `PropagationStore::entries` is a `PropagationEntries`, with the
+  map methods the store used (`get`, `get_mut`, `contains_key`, `insert`,
+  `remove`, `iter`, `keys`, `values`, `len`). `PropagationEntry` no longer
+  has `filepath`, `handled_peers` or `unhandled_peers`: use
+  `PropagationStore::message_path`, `handled_peers` and `unhandled_peers`.
 - A propagation node keeps each peer's handled and unhandled messages in an
   ordered set with constant-time lookups, where it scanned lists. A peer
   with a large backlog made every sync offer scan the available messages

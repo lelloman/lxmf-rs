@@ -1,4 +1,5 @@
 pub mod handlers;
+mod id_index;
 pub mod outbound;
 pub mod peer;
 pub mod propagation;

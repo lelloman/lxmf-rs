@@ -638,13 +638,16 @@ impl LxmPeer {
 /// Upstream keeps a peer's handled and unhandled messages in Python lists
 /// next to a dict of the message store. A busy propagation node tracks
 /// hundreds of thousands of IDs per peer, and scanning a list on every
-/// membership check made each sync cost billions of comparisons. Removal
-/// leaves a hole that iteration skips; the holes are compacted once they
-/// outnumber the live IDs.
+/// membership check made each sync cost billions of comparisons. Each ID is
+/// stored once, in insertion order, and indexed by position. Removal marks
+/// the slot dead, and iteration skips it; the dead slots are compacted once
+/// they outnumber the live IDs.
 #[derive(Clone, Default)]
 pub struct TransientIdList {
-    slots: Vec<Option<[u8; 32]>>,
-    positions: HashMap<[u8; 32], usize>,
+    slots: Vec<[u8; 32]>,
+    /// One bit per slot, set when the slot's ID was removed.
+    dead: Vec<u64>,
+    index: crate::id_index::IdIndex,
 }
 
 impl TransientIdList {
@@ -652,48 +655,66 @@ impl TransientIdList {
         Self::default()
     }
 
+    fn is_dead(&self, position: usize) -> bool {
+        self.dead[position / 64] & (1 << (position % 64)) != 0
+    }
+
     /// Append `id` unless it is present; returns whether it was added.
     pub fn push(&mut self, id: [u8; 32]) -> bool {
-        if self.positions.contains_key(&id) {
+        if self.contains(&id) {
             return false;
         }
-        self.positions.insert(id, self.slots.len());
-        self.slots.push(Some(id));
+        let position = self.slots.len();
+        let position_u32 = u32::try_from(position).expect("fewer than 2^32 transient IDs");
+        self.slots.push(id);
+        if position.is_multiple_of(64) {
+            self.dead.push(0);
+        }
+        let slots = &self.slots;
+        self.index.insert(&id, position_u32, |p| &slots[p as usize]);
         true
     }
 
     /// Remove `id`; returns whether it was present.
     pub fn remove(&mut self, id: &[u8; 32]) -> bool {
-        let Some(position) = self.positions.remove(id) else {
+        let slots = &self.slots;
+        let Some(position) = self.index.remove(id, |p| &slots[p as usize]) else {
             return false;
         };
-        self.slots[position] = None;
-        if self.slots.len() > 64 && self.slots.len() > 2 * self.positions.len() {
+        let position = position as usize;
+        self.dead[position / 64] |= 1 << (position % 64);
+        if self.slots.len() > 64 && self.slots.len() > 2 * self.index.len() {
             self.compact();
         }
         true
     }
 
     pub fn contains(&self, id: &[u8; 32]) -> bool {
-        self.positions.contains_key(id)
+        let slots = &self.slots;
+        self.index.find(id, |p| &slots[p as usize]).is_some()
     }
 
     pub fn len(&self) -> usize {
-        self.positions.len()
+        self.index.len()
     }
 
     pub fn is_empty(&self) -> bool {
-        self.positions.is_empty()
+        self.index.len() == 0
     }
 
     pub fn clear(&mut self) {
-        self.slots.clear();
-        self.positions.clear();
+        self.slots = Vec::new();
+        self.dead = Vec::new();
+        self.index.clear();
     }
 
     /// The IDs in insertion order.
     pub fn iter(&self) -> impl Iterator<Item = &[u8; 32]> + '_ {
-        self.slots.iter().flatten()
+        self.slots
+            .iter()
+            .enumerate()
+            .filter(|(position, _)| !self.is_dead(*position))
+            .map(|(_, id)| id)
     }
 
     pub fn to_vec(&self) -> Vec<[u8; 32]> {
@@ -702,30 +723,37 @@ impl TransientIdList {
 
     /// Keep only the IDs for which `keep` returns true.
     pub fn retain(&mut self, mut keep: impl FnMut(&[u8; 32]) -> bool) {
-        for slot in &mut self.slots {
-            if let Some(id) = slot {
-                if !keep(id) {
-                    self.positions.remove(id);
-                    *slot = None;
-                }
+        for position in 0..self.slots.len() {
+            if !self.is_dead(position) && !keep(&self.slots[position]) {
+                self.dead[position / 64] |= 1 << (position % 64);
             }
         }
         self.compact();
     }
 
+    /// Drop the dead slots and re-index the live IDs.
     fn compact(&mut self) {
-        self.slots.retain(Option::is_some);
-        for (position, slot) in self.slots.iter().enumerate() {
-            if let Some(id) = slot {
-                self.positions.insert(*id, position);
+        let mut live = 0;
+        for position in 0..self.slots.len() {
+            if !self.is_dead(position) {
+                self.slots[live] = self.slots[position];
+                live += 1;
             }
         }
+        self.slots.truncate(live);
+        if self.slots.capacity() > 2 * live {
+            self.slots.shrink_to_fit();
+        }
+        self.dead = vec![0; live.div_ceil(64)];
+        self.index.rebuild(&self.slots);
     }
 }
 
 impl From<Vec<[u8; 32]>> for TransientIdList {
     fn from(ids: Vec<[u8; 32]>) -> Self {
         let mut list = Self::new();
+        list.slots.reserve_exact(ids.len());
+        list.dead.reserve_exact(ids.len().div_ceil(64));
         for id in ids {
             list.push(id);
         }
@@ -860,4 +888,58 @@ fn opt_cost_val(v: Option<StampCost>) -> Value {
 /// costs written by older versions read back as whole costs.
 fn map_get_cost(map: &[(Value, Value)], key: &str) -> Option<StampCost> {
     map_get_float(map, key).map(StampCost::from_f64)
+}
+
+#[cfg(test)]
+mod transient_id_list_tests {
+    use super::*;
+
+    fn id(n: u64) -> [u8; 32] {
+        let mut id = [0u8; 32];
+        id[..8].copy_from_slice(&n.to_le_bytes());
+        id
+    }
+
+    /// Random pushes, removals and retains keep the insertion order and
+    /// membership of a plain vector, across compactions.
+    #[test]
+    fn matches_an_ordered_vector_through_random_operations() {
+        let mut list = TransientIdList::new();
+        let mut model: Vec<[u8; 32]> = Vec::new();
+        let mut state = 0x9e37_79b9_7f4a_7c15u64;
+        for step in 0..30_000usize {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            let key = id(state % 700);
+            match state % 7 {
+                0..=3 => {
+                    let added = !model.contains(&key);
+                    if added {
+                        model.push(key);
+                    }
+                    assert_eq!(list.push(key), added, "step {step}");
+                }
+                4 | 5 => {
+                    let position = model.iter().position(|k| *k == key);
+                    if let Some(position) = position {
+                        model.remove(position);
+                    }
+                    assert_eq!(list.remove(&key), position.is_some(), "step {step}");
+                }
+                _ if step % 500 == 0 => {
+                    let modulus = 2 + state % 5;
+                    let keep = |k: &[u8; 32]| {
+                        u64::from_le_bytes(k[..8].try_into().unwrap()) % modulus != 0
+                    };
+                    model.retain(keep);
+                    list.retain(keep);
+                }
+                _ => assert_eq!(list.contains(&key), model.contains(&key), "step {step}"),
+            }
+            assert_eq!(list.len(), model.len(), "step {step}");
+        }
+        assert_eq!(list.to_vec(), model);
+        assert_eq!(TransientIdList::from(model.clone()), model);
+    }
 }
